@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 rclpy = pytest.importorskip('rclpy')  # skipped outside a ROS environment
@@ -26,6 +28,8 @@ def test_fake_arm_serves_kinova_services():
                     theta_x=180.0, theta_y=0.0, theta_z=90.0).status
         assert call(GetTool, 'get_tool').x == pytest.approx(0.4)
         call(SetGripper, 'set_gripper', value=0.9)
+        assert call(GetGripper, 'get_gripper').value < 0.5   # still closing, like the real driver
+        time.sleep(1.1)
         assert call(GetGripper, 'get_gripper').value == pytest.approx(0.6)  # stopped by the token
     finally:
         rclpy.shutdown()
