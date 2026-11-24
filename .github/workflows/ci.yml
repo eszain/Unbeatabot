@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    container: ros:jazzy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch kinova_gen3_interfaces
+        run: |
+          apt-get update
+          apt-get install -y git
+          git clone --depth 1 https://github.com/YorkCFR/kinova /tmp/kinova
+          cp -r /tmp/kinova/kinova_ws/src/kinova_gen3_interfaces ros2_ws/src/
+
+      - name: Install dependencies
+        run: |
+          rosdep update --rosdistro jazzy
+          rosdep install --from-paths ros2_ws/src --ignore-src -y
+
+      - name: Build
+        working-directory: ros2_ws
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build
+
+      - name: Test
+        working-directory: ros2_ws
+        run: |
+          source install/setup.bash
+          colcon test --packages-select unbeatabot --event-handlers console_direct+
+          colcon test-result --verbose

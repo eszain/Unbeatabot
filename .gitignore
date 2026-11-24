@@ -1,0 +1,17 @@
+# colcon output
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# Kinova driver, cloned from YorkCFR/kinova (see README); it has no licence, so it is not committed
+ros2_ws/src/kinova_gen3/
+ros2_ws/src/kinova_gen3_interfaces/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# local agent tooling
+graphify-out/
+.claude/
+.agents/
