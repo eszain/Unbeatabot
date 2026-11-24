@@ -1,0 +1,14 @@
+# Grasp settings, tuned on the real arm. Metres and degrees (Kortex tool pose).
+# PLACEHOLDER VALUES until the gripper and tokens are measured.
+approach_height: 0.08       # come straight down from this far above a token or square
+travel_height: 0.15         # carry height between the tray and the board
+tool_orientation: [180.0, 0.0]   # theta_x, theta_y for a gripper pointing straight down
+gripper_open: 0.3           # /set_gripper value before grasping (0 open, 1 closed)
+gripper_closed: 0.9         # /set_gripper value to squeeze a token; keep the force low for foam
+missed_grasp: 0.85          # /get_gripper above this after closing means the fingers met: no token
+X:
+  grasp_height: 0.015       # tool z above the token's base when the fingers close
+  wrist_angles: [45.0, 135.0, -135.0, -45.0]   # theta_z options; the X repeats every 90 degrees
+O:
+  grasp_height: 0.015
+  wrist_angles: [90.0]      # the O is round, so any angle works
