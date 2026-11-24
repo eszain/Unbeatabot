@@ -1,0 +1,97 @@
+# Arm bring-up and tests
+
+Lab procedure and results for the real Kinova Gen3 Lite (issue #2). The proposal's targets are 9/10 for picks and places, and 8/10 for full games with nobody stepping in.
+
+Use slow motion near the board, keep a hand on the e-stop, and never move the arm with the placeholder values in `config/calibration.yaml`.
+
+## Lab laptop setup
+
+Tested on Ubuntu 24.04 with ROS 2 Jazzy (Python 3.12) without an arm: the driver loads and stops only at the network connection. Kinova's plain `pip install` of the wheel does not work there, because Ubuntu blocks system-wide pip installs and the wheel pins `protobuf==3.5.1`, which is too old for Python 3.12. So the API goes into its own folder with protobuf 3.20.3:
+
+```bash
+sudo apt install python3-deprecated
+curl -fsSLO https://artifactory.kinovaapps.com:443/artifactory/generic-public/kortex/API/2.6.0/kortex_api-2.6.0.post3-py3-none-any.whl
+python3 -m pip install --target ~/kortex --no-deps kortex_api-2.6.0.post3-py3-none-any.whl protobuf==3.20.3
+```
+
+Build the workspace with `kinova_gen3` as in the README. Connect the laptop to the arm by Ethernet with a static address such as `192.168.1.11/24` (the arm is `192.168.1.10`).
+
+## Driver behaviour
+
+- `/set_tool` waits up to 20 s for the move, and returns `status: true` even when the arm aborts it (for example an unreachable pose). Check the pose with `/get_tool` afterwards.
+- `/set_gripper` returns as soon as the command is sent, while the fingers are still moving. `fake_arm` does the same.
+- `/home` runs the arm's saved "Home" action.
+- Tool positions are in metres and angles in degrees.
+
+## Each session
+
+Start the driver, then use a second terminal for everything else (`source install/setup.bash` in each one):
+
+```bash
+export PYTHONPATH=$HOME/kortex:$PYTHONPATH
+ros2 run kinova_gen3 kinova_gen3_node --ip 192.168.1.10
+```
+
+Do not add `--ros-args` to that line: the driver reads its own arguments with argparse and rejects anything it does not know.
+
+### 1. Teach the board and tray
+
+Redo this whenever the board or tray moves.
+
+```bash
+ros2 run unbeatabot teach
+```
+
+It asks for the square size (measure one square with a ruler), then for each corner and tray spot. Jog the gripper so it points straight down with the closed fingertips on the mark, then press Enter. Type `s` to keep a point you do not need to redo. It warns if the corners disagree with the ruler by more than 1 cm or the board edges are more than 3 degrees off square. Commit the new `calibration.yaml` once it looks right.
+
+### 2. Measure the gripper
+
+```bash
+ros2 service call /set_gripper kinova_gen3_interfaces/srv/SetGripper "{value: 0.0}"
+ros2 service call /get_gripper kinova_gen3_interfaces/srv/GetGripper
+```
+
+`/set_gripper` returns before the fingers stop (Kinova's own example sleeps 1 s after each command), so time how long a full close takes and read `/get_gripper` only after that. Then set these in `config/grasp.yaml`:
+
+- `gripper_open`: a little wider than the widest token.
+- `gripper_closed`: past the token width, so the fingers squeeze it with low force.
+- `missed_grasp`: halfway between "closed on a token" and "fully closed".
+
+### 3. X wrist angle and heights
+
+Jog the gripper over an X on the tray until the fingers line up with its notches and read `theta_z`:
+
+```bash
+ros2 service call /get_tool kinova_gen3_interfaces/srv/GetTool
+```
+
+Set `X.wrist_angles` to that angle plus 0, 90, 180 and 270 degrees, written between -180 and 180. Lower onto a token by hand to tune `grasp_height`, and check that `approach_height` clears the tallest token on the board.
+
+### 4. Picks and places (needs the pick-and-place issue)
+
+Ten picks and places per shape, cycling through the tray spots and squares. A trial passes when the token is picked on the first or second try and ends up inside its square without moving other tokens.
+
+### 5. Full games (needs the game manager issue)
+
+Ten games with keyboard input, alternating who plays X. A game passes if it finishes without anyone touching the arm or the tokens.
+
+## Results
+
+### Gripper
+
+| Measurement | `/get_gripper` | Seconds to settle | Notes |
+|---|---|---|---|
+| fully open (`0.0`) | | | |
+| fully closed (`1.0`) | | | |
+| closed on an O | | | |
+| closed on an X | | | |
+
+### Picks and places
+
+| Date | Shape | Tray spot | Square | Tries | Pass | Notes |
+|---|---|---|---|---|---|---|
+
+### Full games
+
+| Date | Player | Winner | Interventions | Pass | Notes |
+|---|---|---|---|---|---|
