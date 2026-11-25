@@ -31,8 +31,8 @@ export ROS_DOMAIN_ID=87 ROS_LOCALHOST_ONLY=1
 ## Driver behaviour
 
 - `/set_tool` waits up to 20 s for the move, and returns `status: true` even when the arm aborts it (for example an unreachable pose). Check the pose with `/get_tool` afterwards.
-- `/set_gripper` returns as soon as the command is sent, while the fingers are still moving. `fake_arm` does the same.
-- `/get_gripper` is in the same 0 (open) to 1 (closed) units as `/set_gripper`. Fully open reads slightly below 0 (`-0.0008`).
+- `/set_gripper` returns as soon as the command is sent (25 ms), while the fingers are still moving at about 0.5 per second. A full close takes about 2 s, and the reading settles after about 3.5 s. `fake_arm` does the same.
+- `/get_gripper` is in the same 0 (open) to 1 (closed) units as `/set_gripper`. After commanding 0.0 or 1.0 the fingers rest at 0.006 and 0.997, not exactly 0 and 1 (it read about -0.0008 at power-on). Compare against thresholds, never against exact values.
 - `/home` runs the arm's saved "Home" action.
 - Tool positions are in metres and angles in degrees.
 
@@ -100,10 +100,12 @@ Ten games with keyboard input, alternating who plays X. A game passes if it fini
 
 | Measurement | `/get_gripper` | Seconds to settle | Notes |
 |---|---|---|---|
-| fully open (`0.0`) | | | |
-| fully closed (`1.0`) | | | |
+| fully open (`0.0`) | 0.006 | 2.4 from fully closed, 0 if already open | 2026-11-25, empty fingers. Rests at 0.005 to 0.006 after the command (3 runs), but read -0.0007 at power-on before any command. |
+| fully closed (`1.0`) | 0.997 | 3.1 to 3.4 | 2026-11-25, empty fingers, 3 runs: 0.997, 0.997, 0.996 and 3.12, 3.41, 3.38 s. The reading overshoots to about 1.004 and creeps back to 0.997, which is most of that time. |
 | closed on an O | | | |
 | closed on an X | | | |
+
+How the fingers move (a separate trace, 0.1 s samples, same day): they run at a constant speed of about 0.5 per second in either direction, so a full close or open reaches 99% of its travel after 2.4 s, half a close takes half as long, and `/set_gripper` itself returns after 25 ms. A close from 0.006 to 0.5 stopped at 0.495, so mid-range commands land within about 0.005 of the request. `fake_arm` copies this.
 
 ### Picks and places
 
