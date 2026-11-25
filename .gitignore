@@ -13,5 +13,4 @@ __pycache__/
 
 # local agent tooling
 graphify-out/
-.claude/
 .agents/
