@@ -16,10 +16,17 @@ python3 -m pip install --target ~/kortex --no-deps kortex_api-2.6.0.post3-py3-no
 
 Build the workspace with `kinova_gen3` as in the README. Connect the laptop to the arm by Ethernet with a static address such as `192.168.1.11/24` (the arm is `192.168.1.10`).
 
+### Lab computers (Ubuntu 22.04, ROS 2 Humble)
+
+The lab machines (checked on `rob05`) run Humble with Python 3.10, and already have `kortex_api 2.6.0.post3` installed system-wide with protobuf 3.20.0. So skip the `~/kortex` folder and the `PYTHONPATH` line below. Source `/opt/ros/humble/setup.bash` instead of Jazzy. The `unbeatabot` package builds there and all its tests pass with `colcon build --symlink-install --packages-select kinova_gen3_interfaces unbeatabot`.
+
+Before starting the driver, check that the arm answers with `ping 192.168.1.10`. If `ip -br addr` shows no `192.168.1.x` address, the arm is not connected to that computer yet.
+
 ## Driver behaviour
 
 - `/set_tool` waits up to 20 s for the move, and returns `status: true` even when the arm aborts it (for example an unreachable pose). Check the pose with `/get_tool` afterwards.
 - `/set_gripper` returns as soon as the command is sent, while the fingers are still moving. `fake_arm` does the same.
+- `/get_gripper` is in the same 0 (open) to 1 (closed) units as `/set_gripper`.
 - `/home` runs the arm's saved "Home" action.
 - Tool positions are in metres and angles in degrees.
 
@@ -47,15 +54,21 @@ It asks for the square size (measure one square with a ruler), then for each cor
 ### 2. Measure the gripper
 
 ```bash
+ros2 run unbeatabot teach --gripper
+```
+
+Only the fingers move. It opens and closes them empty, then on an O and on an X that you hold between them, pressing Enter before each move. `/set_gripper` returns before the fingers stop (Kinova's own example sleeps 1 s after each command), so it polls `/get_gripper` until the reading holds still. It then prints rows for the Gripper table below and suggested values for `config/grasp.yaml`:
+
+- `gripper_open`: a little wider than the wider token (0.1 more open than where the fingers stop on it).
+- `gripper_closed`: past the narrower token (0.1 past it), so the fingers squeeze both with low force.
+- `missed_grasp`: halfway between "closed on the narrower token" and `gripper_closed`. `arm.py` closes to `gripper_closed`, so an empty grasp stops there, not at fully closed. A threshold halfway to fully closed would be above where an empty grasp stops, and every miss would look like a held token.
+
+Treat the suggestions as starting points. Put them in `grasp.yaml`, then check with a few picks in step 4 that a held token reads below `missed_grasp` and an empty close reads above it. To check single values by hand:
+
+```bash
 ros2 service call /set_gripper kinova_gen3_interfaces/srv/SetGripper "{value: 0.0}"
 ros2 service call /get_gripper kinova_gen3_interfaces/srv/GetGripper
 ```
-
-`/set_gripper` returns before the fingers stop (Kinova's own example sleeps 1 s after each command), so time how long a full close takes and read `/get_gripper` only after that. Then set these in `config/grasp.yaml`:
-
-- `gripper_open`: a little wider than the widest token.
-- `gripper_closed`: past the token width, so the fingers squeeze it with low force.
-- `missed_grasp`: halfway between "closed on a token" and "fully closed".
 
 ### 3. X wrist angle and heights
 
