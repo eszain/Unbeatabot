@@ -18,15 +18,21 @@ Build the workspace with `kinova_gen3` as in the README. Connect the laptop to t
 
 ### Lab computers (Ubuntu 22.04, ROS 2 Humble)
 
-The lab machines (checked on `rob05`) run Humble with Python 3.10, and already have `kortex_api 2.6.0.post3` installed system-wide with protobuf 3.20.0. So skip the `~/kortex` folder and the `PYTHONPATH` line below. Source `/opt/ros/humble/setup.bash` instead of Jazzy. The `unbeatabot` package builds there and all its tests pass with `colcon build --symlink-install --packages-select kinova_gen3_interfaces unbeatabot`.
+The lab machines (checked on `rob05`) run Humble with Python 3.10, and already have `kortex_api 2.6.0.post3` installed system-wide with protobuf 3.20.0. So skip the `~/kortex` folder and the `PYTHONPATH` line below. Source `/opt/ros/humble/setup.bash` instead of Jazzy. The whole workspace builds there with `colcon build --symlink-install`, and `kinova_gen3_node` connects to the arm and answers `/get_tool`, `/get_gripper` and `/get_joints` (tested 2026-11-25).
 
-Before starting the driver, check that the arm answers with `ping 192.168.1.10`. If `ip -br addr` shows no `192.168.1.x` address, the arm is not connected to that computer yet.
+The arm connects by USB. A minute or so after it is switched on, an `enx...` network interface appears and the arm gives the computer an address by DHCP (`192.168.1.49` on `rob05`), so no static address is needed. Check with `ping 192.168.1.10`. If `ip -br addr` shows no `192.168.1.x` address, the arm is off, still booting, or not plugged into that computer.
+
+The lab machines are on ROS domain 0 with `ROS_LOCALHOST_ONLY=0`, so every computer in the lab sees every other computer's nodes. Another group's `/set_tool` call could move your arm, and your `teach` could read their arm. Pick a domain number nobody else uses and set it in **every** terminal, the driver's included:
+
+```bash
+export ROS_DOMAIN_ID=87 ROS_LOCALHOST_ONLY=1
+```
 
 ## Driver behaviour
 
 - `/set_tool` waits up to 20 s for the move, and returns `status: true` even when the arm aborts it (for example an unreachable pose). Check the pose with `/get_tool` afterwards.
 - `/set_gripper` returns as soon as the command is sent, while the fingers are still moving. `fake_arm` does the same.
-- `/get_gripper` is in the same 0 (open) to 1 (closed) units as `/set_gripper`.
+- `/get_gripper` is in the same 0 (open) to 1 (closed) units as `/set_gripper`. Fully open reads slightly below 0 (`-0.0008`).
 - `/home` runs the arm's saved "Home" action.
 - Tool positions are in metres and angles in degrees.
 
