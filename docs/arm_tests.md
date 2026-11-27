@@ -35,7 +35,7 @@ export ROS_DOMAIN_ID=87 ROS_LOCALHOST_ONLY=1
 - `/get_gripper` is in the same 0 (open) to 1 (closed) units as `/set_gripper`. After commanding 0.0 or 1.0 the fingers rest at 0.006 and 0.997, not exactly 0 and 1 (it read about -0.0008 at power-on). Compare against thresholds, never against exact values.
 - `/home` runs the arm's saved "Home" action.
 - Only one session can control the arm. Anything else that connects while the driver runs (a second script, the Web App) is read-only and gets `SESSION_NOT_IN_CONTROL` on a move. Stop the driver before using a script that moves the arm.
-- From the folded rest pose (joint 3 at 159 degrees, past the range the solver accepts) a Cartesian move is aborted with `INVALID_PARAM`, and `/set_tool` still returns `status: true` with the arm unmoved. The first move away from rest has to be a joint-space move (`/set_joints`) onto an IK solution. Cartesian moves were not tried afterwards, so they are still unchecked.
+- From the folded rest pose (joint 3 at 159 degrees, past the range the solver accepts) a Cartesian move is aborted with `INVALID_PARAM`, and `/set_tool` still returns `status: true` with the arm unmoved. The first move away from rest has to be a joint-space move (`/set_joints`) onto an IK solution. Once the arm is pointing down, Cartesian `/set_tool` moves work (see "/set_tool behaviour" under Results).
 - Tool positions are in metres and angles in degrees.
 
 ## Each session
@@ -121,9 +121,9 @@ How the fingers move (a separate trace, 0.1 s samples, same day): they run at a 
 | +147.7 | -179.92, 0.14, 34.95 | 34.95 |
 | -147.7 | -0.11, 179.83, 150.37 | -29.65 |
 
-So `(180, 0)` and `(0, 180)` are the same "down", the sign of `theta_y` near 180 flips with noise, and the reported `theta_z` can differ by 180 from the one that was commanded. Compare orientations through the rotation, not by subtracting angles. `tool_orientation` in `grasp.yaml` is left at `[180.0, 0.0]`: the arm's IK accepts that form (`theta_z` wrapped to 0 to 360 as well as negative), but a Cartesian `/set_tool` with it has not been run successfully yet.
+So `(180, 0)` and `(0, 180)` are the same "down", the sign of `theta_y` near 180 flips with noise, and the reported `theta_z` can differ by 180 from the one that was commanded. Compare orientations through the rotation, not by subtracting angles. `tool_orientation` in `grasp.yaml` stays at `[180.0, 0.0]`: `/set_tool` was run with both `(180, 0, theta_z)` and `(0, 180, theta_z)` on 2026-11-27 and accepted both, and it accepted a negative `theta_z` as well as 0 to 360 (see "/set_tool behaviour").
 
-**Wrist range at that spot.** Only joint 6 turned and the tool stayed put (`z` 0.0901 to 0.0903 throughout). It reached +147 and -147.7 degrees (the limit is about 149), so with the other joints fixed `joint 6 = 182.6 - yaw`, and yaw 35.6 down to -30.6 (the 66 degrees between them) cannot be reached. Both end moves ended normally and the readings settled within 0.7 degrees of the target.
+**Wrist range at that spot.** Only joint 6 turned and the tool stayed put (`z` 0.0901 to 0.0903 throughout). It reached +147 and -147.7 degrees (the limit is about 149), so with the other joints fixed `joint 6 = 182.6 - yaw`, and yaw 35.6 down to -30.6 (the 66 degrees between them) cannot be reached. Both end moves ended normally and the readings settled within 0.7 degrees of the target. A second, independent check through `/set_tool` at `(0.40, 0, 0.30)` (2026-11-27): asking for a yaw the wrist cannot reach turned joint 6 to its limit of -148.97 degrees and stopped at yaw -21, which is where the scan puts the edge there (the other edge, from `joint 6 = 189.7 - yaw`, is yaw 41).
 
 **Reachable wrist yaw at other spots** (IK only, the arm was not moved there), `z = 0.0903`:
 
@@ -137,7 +137,9 @@ So `(180, 0)` and `(0, 180)` are the same "down", the sign of `theta_y` near 180
 
 The gap is 55 to 60 degrees wide and moves around with the spot, so the X angles from `grasp.yaml` are not all reachable everywhere. An X looks the same every 90 degrees, so a gap narrower than 90 always leaves a reachable choice. `arm.py` (#3) should try the four angles in order of closeness to the wrist and use the first one the arm accepts, instead of assuming all four work.
 
-**Still to do:** drive the arm to two or three of those spots and read the wrist ends there, run a Cartesian `/set_tool` from the pointing-down pose with `(180, 0, theta_z)`, and check the table height (#11).
+**What this means for `arm.py` (#3).** An X angle that falls in the unreachable gap is not refused: the arm turns the wrist as far as it can, stops short and still returns `status: true`. So `arm.py` should pick, from the four X angles, one that is outside the gap at that spot, then check `/get_tool` afterwards. The wrist range (about -149 to +149 degrees) and the gap move with the spot, so this cannot be a fixed list.
+
+**Not done:** the wrist ends were only physically driven at two spots (`(0.111, -0.062)` at `z` 0.09 and `(0.40, 0)` at `z` 0.30); the other three spots in the table are from IK alone. The table height and the lowest height the tool can point down at are #11.
 
 ### Picks and places
 
