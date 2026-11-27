@@ -84,8 +84,21 @@ python3 tools/arm_cli.py grip 0.0                               # let go, then l
 | keyboard or camera input node | game manager | topic `/player_move`, `std_msgs/msg/Int8`, square 1–9 |
 | game manager | arm | `Arm().pick(shape, spot)`, `place(shape, square)`, `park()` in `arm.py` |
 | `arm.py` | real arm or `fake_arm` | services `/set_tool`, `/get_tool`, `/set_gripper`, `/get_gripper`, `/home` (`kinova_gen3_interfaces`) |
+| game manager | game view, anyone | topic `/game_state`, `std_msgs/msg/String`, JSON (below), sent on every change |
+| camera input | game manager, game view | topic `/board_state`, `std_msgs/msg/String`, 9 characters, each `X`, `O` or a space (as in `game.py`), sent each time the board settles |
+| game view, terminal | game manager | topic `/new_game`, `std_msgs/msg/Empty`: start another game once the board is cleared |
 
 Both input nodes publish the same message, so the game manager never knows which one is running.
+
+`/game_state` is one JSON object. Add keys if you need to; do not rename or remove these:
+
+```json
+{"board": "X O  X   ", "player": "X", "robot": "O", "state": "PLAYER_TURN",
+ "robot_target": 5, "message": "Your turn (X): place your token, then enter its square.",
+ "result": null, "score": {"player": 0, "robot": 0, "draw": 0}}
+```
+
+`state` is a `State` name from `game_manager.py`. `robot_target` is the square the robot is playing, or null. `result` is null until the game ends, then `"player"`, `"robot"` or `"draw"`. `message` is the line the game manager last logged for the player.
 
 Squares are numbered row by row: 1 2 3 is the first row and 1 4 7 is the first column. Calibration uses the outer corners next to squares 1, 3 and 7, so put a number in each square on the real board and keep that layout for the camera too.
 
@@ -118,5 +131,6 @@ On the lab arm (from Lab 5): `ros2 run kinova_gen3 kinova_gen3_node --ip 192.168
 ## Working on it
 
 - One issue per person, one branch per issue, and each issue owns its own files (listed in the issue). Do not edit files another issue owns. Ask in the issue instead.
-- `setup.py` already declares every node (`game_manager`, `keyboard_input`, `camera_input`, `teach`, `fake_arm`) and `package.xml` declares every dependency, so branches should not need to touch either.
-- Open a pull request into `main`. CI builds the package in a `ros:jazzy` container and runs the tests; it must pass before merging.
+- `setup.py` already declares every node (`game_manager`, `keyboard_input`, `camera_input`, `teach`, `fake_arm`, `game_view`) and `package.xml` declares every dependency, so branches should not need to touch either.
+- While the lab bring-up is going on, branch from `feature/lab-bringup` and open your pull request into `feature/lab-bringup`, not `main`. It reaches `main` from there.
+- CI builds the package in a `ros:jazzy` container and runs the tests on every pull request; it must pass before merging. Merge `feature/lab-bringup` into your branch now and then to pick up the latest calibration.
