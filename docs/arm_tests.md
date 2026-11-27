@@ -30,7 +30,7 @@ export ROS_DOMAIN_ID=87 ROS_LOCALHOST_ONLY=1
 
 ## Driver behaviour
 
-- `/set_tool` waits up to 20 s for the move, and returns `status: true` even when the arm aborts it (for example an unreachable pose). Check the pose with `/get_tool` afterwards.
+- `/set_tool` waits up to 20 s for the arm to stop, and returns `status: true` even when the arm refuses the move or cuts it short. Always check the pose with `/get_tool` afterwards. A move takes about 0.6 s plus 7 s per metre (5 cm took 0.9 s, 9 cm 1.3 s), and turning only the wrist takes about 1 s plus the angle divided by 14 degrees per second (60 degrees took 5.3 s, 160 degrees 12 s), so a wrist turn of about 270 degrees would pass the 20 s wait. The tool ends 2 to 17 mm from the target, furthest when the arm is stretched out past `x` 0.44 m. The driver's handler waits inside the service call (read from its code, not tested), so it answers nothing else until the move ends. `fake_arm` copies the timing, the unreachable-target result and the blocking (`-p time_scale:=0.05` makes it 20 times faster for tests). See "/set_tool behaviour" under Results.
 - `/set_gripper` returns as soon as the command is sent (25 ms), while the fingers are still moving at about 0.5 per second. A full close takes about 2 s, and the reading settles after about 3.5 s. `fake_arm` does the same.
 - `/get_gripper` is in the same 0 (open) to 1 (closed) units as `/set_gripper`. After commanding 0.0 or 1.0 the fingers rest at 0.006 and 0.997, not exactly 0 and 1 (it read about -0.0008 at power-on). Compare against thresholds, never against exact values.
 - `/home` runs the arm's saved "Home" action.
@@ -95,6 +95,40 @@ Ten picks and places per shape, cycling through the tray spots and squares. A tr
 Ten games with keyboard input, alternating who plays X. A game passes if it finishes without anyone touching the arm or the tokens.
 
 ## Results
+
+### /set_tool behaviour (issue #12)
+
+2026-11-27, empty gripper, nothing on the table, all moves at `z` 0.29 m or higher with a hand on the e-stop. Moves were sent through the driver's own services (`/home`, `/set_tool`), timed from the call to its reply.
+
+**Start and Home.** After power-up the arm sits in its folded rest pose: `x 0.112, y -0.062, z 0.089`, angles 14.0, 175.4, 79.2, joints 356.8, 21.0, 159.7, 275.8, 333.2, 273.3. `/home` took 4.7 s from there and ends at `x 0.439, y 0.194, z 0.448`, angles 90.6, -1.0, 150.0 (the gripper points roughly horizontally), joints 0, 343.9, 75.1, 0, 300.0, 0. To get from Home to pointing down at `(0.40, 0, 0.30)` I used one joint-space move onto the arm's own IK solution (joints 9.7, 325.9, 41.9, 270.0, 255.9, 9.7), checked first with forward kinematics. It took 3.2 s, and the tool stayed above `z` 0.29 m.
+
+**Small moves** from that pose, gripper pointing down, writing "down" both ways:
+
+| Target `x, y, z` | Orientation sent | Reply after | Asked to move | Ended from target |
+|---|---|---|---|---|
+| 0.45, 0.00, 0.30 | 180, 0, 180 | 0.93 s | 5.0 cm | 8.0 mm |
+| 0.45, 0.08, 0.30 | 0, 180, 0 | 1.24 s | 8.0 cm | 12.8 mm |
+| 0.40, 0.08, 0.30 | 180, 0, 180 | 0.92 s | 4.0 cm | 16.9 mm |
+| 0.40, 0.08, 0.35 | 0, 180, 0 | 0.95 s | 4.7 cm | 2.7 mm |
+| 0.40, 0.00, 0.30 | 180, 0, 180 | 1.27 s | 9.3 cm | 2.2 mm |
+
+All five returned `status: true`, kept the tool pointing down (tilt about 0.3 degrees) and stayed where they ended (the next move's starting reading matched). So both `(180, 0, theta_z)` and `(0, 180, theta_z)` work, and Cartesian `/set_tool` works from a pointing-down pose. The three largest misses (8 to 17 mm) all start or end at `x` near 0.44 m, where the elbow is almost straight.
+
+**Wrist-only moves** at `(0.40, 0, 0.30)`, same position and height:
+
+| Wrist yaw change | Sent | Reply after | Result |
+|---|---|---|---|
+| 30 degrees | `theta_z` 150 | 2.86 s | turned, position within 1.1 mm |
+| 60 degrees | `theta_z` -150 (negative) | 5.28 s | accepted, joint 6 went to -20.4 |
+| 30 degrees | `theta_z` 180 | 3.06 s | back to joint 6 = 9.7 |
+| 158.6 degrees | `theta_z` 0, which the wrist cannot reach | 11.93 s | **no abort**: joint 6 went to its limit of -148.97 and stopped about 21 degrees short, reply `status: true` |
+| 158.6 degrees | `theta_z` 180 | 12.40 s | back to joint 6 = 9.7 |
+
+So a negative `theta_z` is fine, and a wrist yaw that cannot be reached gives a silent partial turn instead of a failure. At this spot yaw -21 to 41 degrees cannot be reached.
+
+**Out of reach.** `/set_tool` to `x` = 1.0 m (pointing down, `z` 0.30) returned `status: true` after 0.10 s and the arm did not move.
+
+**Speed.** `/set_tool` runs at about 14 cm/s with a 0.6 s start-up cost, and turns the wrist at about 14 degrees per second. The arm's limits, read from the arm without changing anything: hard 0.30 m/s and 48.7 degrees/s; soft limit for Cartesian trajectories 0.25 m/s with joint speeds 57.3 degrees/s (90 for the wrist); soft limit for joint moves (`/home`, `/set_joints`) 28.6, 28.6, 28.6, 45.8, 45.8, 91.7 degrees/s. The measured speeds are well under the soft limits, so lowering a soft limit would only slow `/set_tool` once it went below them. The limits are stored on the arm, which the lab shares, so I left them alone and did not try the Web App. The driver sets no speed constraint on its actions; slow motion near the board has to come from adding one there or from a lower soft limit, and neither is done yet.
 
 ### Gripper
 
