@@ -98,6 +98,48 @@ Ten games with keyboard input, alternating who plays X. A game passes if it fini
 
 ## Results
 
+### Where the arm can point down
+
+2026-11-27, read-only: the arm's own inverse kinematics asked for the tool pointing straight down on a 5 cm grid (`docs/reach_pointing_down.csv`, made by `tools/check_wrist_model.py`; nothing moved). Heights are the tool's `z` in the base frame. The table's own height is not known yet (#11), so the grid covers `z` from -0.05 to 0.30 m.
+
+| Tool height `z` | Furthest `x` at any `y` | Furthest `x` with all of `y` -0.15 to 0.15 | Nearest `x` with all of `y` -0.15 to 0.15 |
+|---|---|---|---|
+| -0.05 | 0.50 | 0.50 | 0.25 |
+| +0.00 | 0.50 | 0.50 | 0.20 |
+| +0.09 | 0.50 | 0.45 | 0.15 |
+| +0.20 | 0.45 | 0.45 | 0.10 |
+| +0.30 | 0.40 | 0.40 | 0.15 |
+
+```text
+tool height z = 0.00 m   (y from -0.30 to 0.30 m, left to right; # = can point straight down)
+  x = 0.55   .............
+  x = 0.50   ...#######...
+  x = 0.45   .###########.
+  x = 0.40   #############
+  x = 0.35   #############
+  x = 0.30   #############
+  x = 0.25   #############
+  x = 0.20   #############
+  x = 0.15   ######.####.#
+  x = 0.10   #.##.....#...
+
+tool height z = 0.20 m   (y from -0.30 to 0.30 m, left to right; # = can point straight down)
+  x = 0.55   .............
+  x = 0.50   .............
+  x = 0.45   ...#######...
+  x = 0.40   .###########.
+  x = 0.35   #############
+  x = 0.30   #############
+  x = 0.25   #############
+  x = 0.20   #############
+  x = 0.15   ############.
+  x = 0.10   ############.
+```
+
+Reading it: the reach shrinks with height. At table level the arm can point down from about `x` 0.20 out to 0.40 across the whole 0.60 m width, out to 0.45 for `y` within 0.25 m of straight ahead, and out to 0.50 only within 0.15 m; by 30 cm up it stops at `x` 0.40. Very close to the base (`x` 0.15 and under) there are gaps at table level. The holes in the middle of a row (for example `x` 0.25, `y` 0.25 at `z` 0.09) are probably the solver missing a branch rather than the arm being unable to point there, so the map is a safe underestimate.
+
+**Placeholder layout.** The old placeholder board reached `x` 0.60, past what the arm can reach pointing down. `config/calibration.yaml` now has the board at `x` 0.17 to 0.47 and `y` -0.15 to 0.15 (squares 10 cm), and the five tray spots at `y` -0.25, `x` 0.20 to 0.40, which keeps the far squares under `x` 0.45, where moves ended 8 to 17 mm off target. `test_reach.py` checks every square and tray spot, at token height and at the approach height above it, against this map, so a taught layout that is out of reach fails the test with the spot named. The values are still placeholders until `teach` is run with the real board.
+
 ### /set_tool behaviour (issue #12)
 
 2026-11-27, empty gripper, nothing on the table, all moves at `z` 0.29 m or higher with a hand on the e-stop. Moves were sent through the driver's own services (`/home`, `/set_tool`), timed from the call to its reply.
