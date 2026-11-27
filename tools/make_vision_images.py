@@ -1,20 +1,21 @@
-"""Draw the synthetic board photos in ros2_ws/src/unbeatabot/test/images/.
+"""Draw the synthetic board photos in ros2_ws/src/unbeatabot/test/images/synthetic/.
 
     python3 tools/make_vision_images.py
 
-Each case is a before and an after picture of a paper board on a table, seen at an angle, with
-different light and noise, JPEG compressed like a webcam. Real photos can go in the same folder
-with the same names (NN_<square><shape>_before.jpg and _after.jpg, or NN_none_*.jpg for no move).
+Made to look like the lab board: a white sheet split into thirds by thin lines, taped to a
+reddish wooden table with some glare, black foam tokens (a solid disc and a cross) whose side wall
+shows. Each case is the empty board, a before and an after picture, seen at a different angle,
+with different light and noise, JPEG compressed like a webcam. The real photos are in images/real/.
 """
 import os
 
 import cv2
 import numpy as np
 
-OUT = os.path.join(os.path.dirname(__file__), '..', 'ros2_ws', 'src', 'unbeatabot', 'test', 'images')
-N = 600                 # the flat board is N x N pixels, with a margin of paper around it
-MARGIN = 60
-INK = (60, 40, 30)
+OUT = os.path.join(os.path.dirname(__file__), '..', 'ros2_ws', 'src', 'unbeatabot', 'test', 'images', 'synthetic')
+N = 600                 # the flat board (the whole sheet) is N x N pixels
+CELL = N // 3
+FOAM, WALL = (25, 25, 28), (45, 45, 50)
 
 # (square, shape, robot pieces already there, tilt x, tilt y, rotation degrees, brightness gain, offset, noise)
 CASES = [
@@ -32,39 +33,40 @@ CASES = [
 ]
 
 
-def flat_board(pieces):
+def flat_board(pieces, case):
     img = np.full((N, N, 3), 235, np.uint8)
-    lo, hi, cell = MARGIN, N - MARGIN, (N - 2 * MARGIN) // 3
-    cv2.rectangle(img, (lo, lo), (hi, hi), INK, 10)
     for k in (1, 2):
-        cv2.line(img, (lo + k * cell, lo), (lo + k * cell, hi), INK, 6)
-        cv2.line(img, (lo, lo + k * cell), (hi, lo + k * cell), INK, 6)
-    for sq in range(1, 10):
-        r, c = divmod(sq - 1, 3)
-        if sq not in pieces:
-            cv2.putText(img, str(sq), (lo + c * cell + 14, lo + r * cell + 34), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (170, 150, 140), 2)
+        cv2.line(img, (k * CELL, 0), (k * CELL, N), (150, 150, 150), 2)
+        cv2.line(img, (0, k * CELL), (N, k * CELL), (150, 150, 150), 2)
     for sq, shape in pieces.items():
         r, c = divmod(sq - 1, 3)
-        cx, cy, a = lo + c * cell + cell // 2, lo + r * cell + cell // 2, cell // 3
-        if shape == 'X':
-            cv2.line(img, (cx - a, cy - a), (cx + a, cy + a), INK, 14)
-            cv2.line(img, (cx - a, cy + a), (cx + a, cy - a), INK, 14)
-        else:
-            cv2.circle(img, (cx, cy), a, INK, 14)
+        rng = np.random.default_rng(100 * case + sq)       # a token stays put from one picture to the next
+        cx, cy = c * CELL + CELL // 2 + rng.integers(-12, 13), r * CELL + CELL // 2 + rng.integers(-12, 13)
+        turn = rng.uniform(0, 90)
+        for colour, dy in ((WALL, 18), (FOAM, 0)):         # the side wall shows below the top face
+            if shape == 'O':
+                cv2.circle(img, (int(cx), int(cy + dy)), int(CELL * 0.34), colour, -1)
+            else:
+                for angle in (turn, turn + 90):
+                    box = cv2.boxPoints(((float(cx), float(cy + dy)), (CELL * 0.72, CELL * 0.24), angle))
+                    cv2.fillPoly(img, [box.astype(np.int32)], colour)
     return img
 
 
-def photo(pieces, tx, ty, rot, gain, offset, noise, hand, rng):
+def photo(case, pieces, tx, ty, rot, gain, offset, noise, hand, rng):
     w, h = 800, 600
-    table = np.full((h, w, 3), (150, 165, 175), np.uint8)
+    table = np.full((h, w, 3), (40, 60, 125), np.uint8)
+    cv2.circle(table, (60, 380), 110, (120, 130, 160), -1)        # glare on the wood
+    table = cv2.GaussianBlur(table, (61, 61), 0)
     src = np.float32([[0, 0], [N, 0], [N, N], [0, N]])
     dst = np.float32([[120 + 160 * tx, 40 + 120 * ty], [680 - 160 * tx, 40 - 120 * ty + 40],
                       [680 + 40 * tx, 560], [120 - 40 * tx, 560 - 120 * ty]])
     dst = cv2.transform(dst[None], cv2.getRotationMatrix2D((w / 2, h / 2), rot, 1.0))[0]
-    out = cv2.warpPerspective(flat_board(pieces), cv2.getPerspectiveTransform(src, dst), (w, h), dst=table,
+    out = cv2.warpPerspective(flat_board(pieces, case), cv2.getPerspectiveTransform(src, dst), (w, h), dst=table,
                               borderMode=cv2.BORDER_TRANSPARENT)
     if hand:
-        cv2.ellipse(out, (400, 300), (120, 70), 30, 0, 360, (120, 150, 200), -1)
+        cv2.line(out, (330, 600), (400, 320), (120, 150, 200), 110)        # a forearm reaching in
+        cv2.ellipse(out, (400, 300), (90, 70), 30, 0, 360, (120, 150, 200), -1)
     out = out.astype(np.float32) * gain + offset + rng.normal(0, noise, out.shape)
     return np.clip(out, 0, 255).astype(np.uint8)
 
@@ -75,9 +77,9 @@ def main():
     for i, (square, shape, robot, tx, ty, rot, gain, offset, noise) in enumerate(CASES):
         tag = f'{i:02d}_{square}{shape}' if square else f'{i:02d}_none'
         after = {**robot, **({square: shape} if square else {})}
-        for name, pieces, hand in (('before', robot, False), ('after', after, square is None)):
+        for name, pieces, hand in (('empty', {}, False), ('before', robot, False), ('after', after, square is None)):
             cv2.imwrite(os.path.join(OUT, f'{tag}_{name}.jpg'),
-                        photo(pieces, tx, ty, rot, gain, offset, noise, hand, rng), [cv2.IMWRITE_JPEG_QUALITY, 85])
+                        photo(i, pieces, tx, ty, rot, gain, offset, noise, hand, rng), [cv2.IMWRITE_JPEG_QUALITY, 85])
         print(tag)
 
 
