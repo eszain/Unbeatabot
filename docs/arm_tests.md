@@ -171,9 +171,25 @@ So `(180, 0)` and `(0, 180)` are the same "down", the sign of `theta_y` near 180
 
 The gap is 55 to 60 degrees wide and moves around with the spot, so the X angles from `grasp.yaml` are not all reachable everywhere. An X looks the same every 90 degrees, so a gap narrower than 90 always leaves a reachable choice. `arm.py` (#3) should try the four angles in order of closeness to the wrist and use the first one the arm accepts, instead of assuming all four work.
 
-**What this means for `arm.py` (#3).** An X angle that falls in the unreachable gap is not refused: the arm turns the wrist as far as it can, stops short and still returns `status: true`. So `arm.py` should pick, from the four X angles, one that is outside the gap at that spot, then check `/get_tool` afterwards. The wrist range (about -149 to +149 degrees) and the gap move with the spot, so this cannot be a fixed list.
+**What this means for `arm.py` (#3).** An X angle that falls in the unreachable gap is not refused: the arm turns the wrist as far as it can, stops short and still returns `status: true`. So `arm.py` should pick, from the four X angles, one that is outside the gap at that spot, then check `/get_tool` afterwards. The wrist range (about -149 to +149 degrees) and the gap move with the spot, so this cannot be a fixed list. `unbeatabot.wrist.choose_yaw(x, y, [45, 135, -135, -45])` does this without asking the arm (see "Wrist model" below).
 
 **Not done:** the wrist ends were only physically driven at two spots (`(0.111, -0.062)` at `z` 0.09 and `(0.40, 0)` at `z` 0.30); the other three spots in the table are from IK alone. The table height and the lowest height the tool can point down at are #11.
+
+### Wrist model
+
+2026-11-27. Where the wrist can turn follows from the tool position alone, so `arm.py` can work it out without asking the arm. With the tool pointing straight down at `(x, y)`:
+
+```text
+joint 1 = atan2(y, x) + asin(0.067 / hypot(x, y))     (the shoulder sits 6.7 cm to the side of the base axis)
+joint 6 = 180 + joint 1 - yaw                         (yaw = theta_z in the (180, 0, theta_z) form /set_tool takes)
+reachable when |joint 6| <= 148.98
+```
+
+This is `unbeatabot/wrist.py` (`base_angle`, `wrist_angle`, `reachable`, `choose_yaw`). It was found by noticing that `joint 6 + yaw - joint 1` came out as 180 at every spot scanned in the table above, and that joint 1 fitted the offset exactly (0.0670 m, no spread over five spots).
+
+Checked against the arm's own inverse kinematics with `tools/check_wrist_model.py` (read-only, nothing moves): 650 grid spots (`x` 0.10 to 0.55, `y` -0.30 to 0.30 in 5 cm steps, at tool heights -0.05, 0.0, 0.09, 0.20 and 0.30 m), 464 of them able to point down. Joint 1 differed from the model by at most 0.002 degrees, joint 6 at the predicted yaw by at most 0.035 degrees, and all 1856 wrist-edge checks came out as predicted (joint 6 at +-147 reachable, at +-151 not). The unit tests also use the readings from the driven moves (joint 6 of 9.665, 39.65, -20.4 at `(0.40, 0)`; +-147.7 at `(0.111, -0.062)`).
+
+Not covered: the model is for the tool pointing straight down and one arm configuration (the one `/home` and the pointing-down moves above end in), and the 5 cm grid stops short of the closest and furthest spots.
 
 ### Picks and places
 
