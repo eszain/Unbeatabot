@@ -24,6 +24,8 @@ def open_camera(source, focus=-1):
     if not str(source).isdigit():
         return cv2.VideoCapture(str(source))
     camera = cv2.VideoCapture(int(source))
+    # Compressed frames: uncompressed 720p can be too much for the USB port and comes out black.
+    camera.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
     camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
     camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
     if focus >= 0:

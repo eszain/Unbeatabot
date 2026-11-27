@@ -53,8 +53,9 @@ def test_board_and_tray_are_somewhere_the_arm_can_point_down():
     centres = square_centres(cal['corner_1'], cal['corner_3'], cal['corner_7'], cal['square_size'])
     places = [(f'square {n}', *c) for n, c in centres.items()] + \
              [(f'tray spot {i + 1}', *spot) for i, spot in enumerate(cal['tray'])]
+    lowest = min(grasp[shape]['grasp_height'] for shape in ('X', 'O'))
     for name, x, y, z in places:
-        # at the token and at the approach height above it, where the tool also has to point down
-        for height in (z, z + grasp['approach_height']):
+        # z is the table; the tool goes down to the grasp height above it and comes in from the approach height
+        for height in (z + lowest, z + grasp['approach_height']):
             assert in_reach(reach, x, y, height), \
                 f'{name} at ({x:.3f}, {y:.3f}, {height:.3f}) is outside the area the arm can point down in'

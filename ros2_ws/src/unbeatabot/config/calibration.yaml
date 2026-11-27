@@ -1,13 +1,15 @@
 # Board and tray positions in the arm's base frame (metres), as reported by /get_tool.
 # Written by `ros2 run unbeatabot teach` on the real arm.
-# PLACEHOLDER VALUES until the board is taught: do not run on the arm with these.
-# They are inside the area the arm can point straight down in (docs/reach_pointing_down.csv,
-# checked by test_reach.py), with the far squares kept under x 0.45 m where the arm is most accurate.
+# The board is NOT TAUGHT yet. These corners were estimated on 2026-11-27 from the camera and one
+# point checked by eye (README, "Current state"), good to about 2 cm: re-teach before a real game.
+# z is the table: the closed fingertips touch it at tool z -0.02.
+# Square 1 is the top-left square in the camera picture with the camera facing the arm across the
+# board: the square next to the arm on the O side (-y).
 square_size: 0.10
-corner_1: [0.17, -0.15, 0.0]   # outer corner next to square 1
-corner_3: [0.17, 0.15, 0.0]    # outer corner next to square 3
-corner_7: [0.47, -0.15, 0.0]   # outer corner next to square 7
-tray:                           # one spot per robot token, used in order
+corner_1: [0.193, -0.15, -0.02]   # outer corner next to square 1
+corner_3: [0.193, 0.15, -0.02]    # outer corner next to square 3
+corner_7: [0.493, -0.15, -0.02]   # outer corner next to square 7
+tray:                           # one spot per robot token, used in order. PLACEHOLDER: not measured
   - [0.20, -0.25, 0.0]
   - [0.25, -0.25, 0.0]
   - [0.30, -0.25, 0.0]
