@@ -74,8 +74,11 @@ def main():
         took = time.monotonic() - t0
         time.sleep(0.5)
         after = tool()
+        err = math.dist(after[:3], target[:3])
         print(f'moved {math.dist(here[:3], after[:3]) * 100:.1f} cm in {took:.1f} s, '
-              f'ended {math.dist(after[:3], target[:3]) * 1000:.1f} mm from the target')
+              f'ended {err * 1000:.1f} mm from the target')
+        if err > 0.005:     # an abort: a long move straight past the base stopped 20 cm short
+            sys.exit(f'STOPPED SHORT: {err * 1000:.0f} mm from the target (the driver still said True)')
     elif cmd == 'grip' and len(sys.argv) == 3:
         call('set_gripper', SetGripper.Request(value=float(sys.argv[2])))
         last, steady, t0 = None, 0, time.monotonic()
