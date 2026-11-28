@@ -1,6 +1,6 @@
 """The board and tray must be somewhere the arm can point straight down.
 
-docs/reach_pointing_down.csv is the arm's own answer on a 5 cm grid at five tool heights
+docs/reach_pointing_down.csv is the arm's own answer on a 5 cm grid at six tool heights
 (tools/check_wrist_model.py). A position counts as reachable only if every grid point around
 it is, at the heights above and below, so the check errs on the safe side.
 """
@@ -37,7 +37,7 @@ def in_reach(reach, x, y, z):
 
 def test_in_reach_is_conservative_and_stays_inside_the_grid():
     reach = load_reach()
-    assert len(reach) == 650 and any(reach.values()) and not all(reach.values())
+    assert len(reach) == 780 and any(reach.values()) and not all(reach.values())
     assert in_reach(reach, 0.30, 0.0, 0.0)             # well inside
     assert not in_reach(reach, 0.60, 0.0, 0.0)         # past the grid
     assert not in_reach(reach, 0.55, 0.0, 0.0)         # the grid edge is out of reach

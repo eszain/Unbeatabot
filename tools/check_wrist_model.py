@@ -25,7 +25,7 @@ from unbeatabot.wrist import SHOULDER_OFFSET, WRIST_LIMIT, base_angle
 ARM = SimpleNamespace(ip='192.168.1.10', username='admin', password='admin')
 XS = [0.10 + 0.05 * i for i in range(10)]           # 0.10 to 0.55 m
 YS = [-0.30 + 0.05 * i for i in range(13)]          # -0.30 to 0.30 m
-ZS = [-0.05, 0.0, 0.09, 0.20, 0.30]                 # tool heights in the arm's base frame
+ZS = [-0.05, 0.0, 0.06, 0.09, 0.20, 0.30]           # tool heights in the arm's base frame; 0.06 is the approach height over the board
 
 
 def wrap(angle):

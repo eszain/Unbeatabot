@@ -1,14 +1,17 @@
 # Board and tray positions in the arm's base frame (metres), as reported by /get_tool.
 # Written by `ros2 run unbeatabot teach` on the real arm.
-# The board is NOT TAUGHT yet. These corners were estimated on 2026-11-27 from the camera and one
-# point checked by eye (README, "Current state"), good to about 2 cm: re-teach before a real game.
+# Board measured 2026-11-27: corner_1 and corner_3 pointed at with the closed fingertip 1 cm above the
+# paper, checked from straight above and by camera. The sheet is a 33.5 cm square (ruler); the two
+# pointed corners are 33.46 cm apart. corner_7 is past the arm's reach pointing down, so it is
+# corner_1 plus 33.5 cm along the board's edge (the board is turned 3.4 degrees to the arm).
+# The 9 ArUco square markers agree with these squares within 5 mm (docs/markers.md on devyansh/work).
 # z is the table: the closed fingertips touch it at tool z -0.02.
 # Square 1 is the top-left square in the camera picture with the camera facing the arm across the
 # board: the square next to the arm on the O side (-y).
-square_size: 0.10
-corner_1: [0.193, -0.15, -0.02]   # outer corner next to square 1
-corner_3: [0.193, 0.15, -0.02]    # outer corner next to square 3
-corner_7: [0.493, -0.15, -0.02]   # outer corner next to square 7
+square_size: 0.1117
+corner_1: [0.188, -0.167, -0.02]  # outer corner next to square 1 (pointed at)
+corner_3: [0.168, 0.167, -0.02]   # outer corner next to square 3 (pointed at)
+corner_7: [0.522, -0.147, -0.02]  # outer corner next to square 7 (from the square; out of reach)
 tray:                           # one spot per robot token, used in order. PLACEHOLDER: not measured
   - [0.20, -0.25, 0.0]
   - [0.25, -0.25, 0.0]
