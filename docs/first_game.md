@@ -59,6 +59,7 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
    ros2 launch unbeatabot unbeatabot.launch.py view:=true
    ```
 
+   - **Choose who goes first:** click **You first** or **Robot first** (or press **1** or **2**).
    - **Click a square** to play it.
    - **N** starts a new game once one ends.
    - **Ctrl-C** quits.
@@ -220,7 +221,8 @@ spots, so put 4 O pieces on them first.
 ros2 launch unbeatabot unbeatabot.launch.py fake:=false view:=true
 ```
 
-You are X and move first: put your X on the board, then click its square.
+Choose who goes first on the screen. You are X: on your turn, put your X on the board, then
+click its square.
 
 **Option 2: the full markers game (the real goal).**
 
@@ -229,6 +231,9 @@ ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers camera:=0
 ```
 
 - Start with the board **empty** and the robot's O pieces standing beside it, markers up.
+- **Choose who goes first:** click **You first** or **Robot first** on the screen (or press **1** or
+  **2**). It asks again before every game. To skip the question, add `first:=player` or
+  `first:=robot` to the launch command.
 - **Just place your X.** The camera reads your move; there is nothing to click.
 - The robot picks the O nearest its square, places it, then moves out of the way.
 
@@ -236,8 +241,8 @@ ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers camera:=0
 
 - **"HELP NEEDED" in red:** do what it says (stand a piece up, or put the token on its square by
   hand), then press **R**.
-- **Game over:** clear the board, stand the O pieces back beside it, then press **N** for the next
-  game.
+- **Game over:** the robot puts the pieces back where they first stood beside the board. Check
+  they are all standing, markers up, then press **N** and choose who goes first in the next game.
 
 **Ending the session:**
 

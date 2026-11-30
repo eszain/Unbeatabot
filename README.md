@@ -91,6 +91,7 @@ python3 tools/arm_cli.py grip 0.0                               # let go, then l
 | camera input | game manager, game view | topic `/board_state`, `std_msgs/msg/String`, 9 characters, each `X`, `O` or a space (as in `game.py`), sent each time the board settles |
 | marker input (with a marker calibration) | game manager | topic `/spare_pieces`, `std_msgs/msg/String`, JSON list of `{id, shape, x, y, z, angle}`: the pieces standing off the board, in the arm's frame. While it is up, the robot picks from these instead of the tray (`docs/markers.md`) |
 | game view, terminal | game manager | topic `/new_game`, `std_msgs/msg/Empty`: start another game once the board is cleared |
+| game view, terminal | game manager | topic `/first_player`, `std_msgs/msg/String`, `player` or `robot`: who moves first, answered before every game (state `CHOOSE_FIRST`). `first:=player` or `first:=robot` at launch skips the question |
 
 Both input nodes publish the same message, so the game manager never knows which one is running.
 
@@ -99,10 +100,10 @@ Both input nodes publish the same message, so the game manager never knows which
 ```json
 {"board": "X O  X   ", "player": "X", "robot": "O", "state": "PLAYER_TURN",
  "robot_target": 5, "message": "Your turn (X): place your token, then enter its square.",
- "result": null, "score": {"player": 0, "robot": 0, "draw": 0}}
+ "result": null, "score": {"player": 0, "robot": 0, "draw": 0}, "first": "player"}
 ```
 
-`state` is a `State` name from `game_manager.py`. `robot_target` is the square the robot is playing, or null. `result` is null until the game ends, then `"player"`, `"robot"` or `"draw"`. `message` is the line the game manager last logged for the player.
+`state` is a `State` name from `game_manager.py`. `robot_target` is the square the robot is playing, or null. `result` is null until the game ends, then `"player"`, `"robot"` or `"draw"`. `message` is the line the game manager last logged for the player. `first` is `"player"` or `"robot"` once chosen, else null.
 
 Squares are numbered row by row: 1 2 3 is the first row and 1 4 7 is the first column. Calibration uses the outer corners next to squares 1, 3 and 7, so put a number in each square on the real board and keep that layout for the camera too.
 

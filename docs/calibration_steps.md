@@ -144,6 +144,8 @@ ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers camera:=0
 
 - **Before the game:** the board is empty and in view, and the robot's pieces (O by default) stand
   beside it, markers up, within the arm's reach.
+- **Who goes first:** before every game the screen shows **You first** and **Robot first**. Click
+  one (or press **1** or **2**), or launch with `first:=player` or `first:=robot` to skip it.
 - **The game screen** (`view:=true`) shows the board, whose turn it is and what to do. Click a square
   to play it, or just place your piece: the camera reads it. **R** carries on after a help message,
   **N** starts the next game.

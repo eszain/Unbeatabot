@@ -1,9 +1,12 @@
 """Run games: wait for the player's moves, choose the robot's replies and move the arm.
 
-    ros2 run unbeatabot game_manager --ros-args -p player:=O
+    ros2 run unbeatabot game_manager --ros-args -p player:=O -p first:=robot
 
-`player` is the person's shape (X or O, default X). X always moves first.
+`player` is the person's shape (X or O, default X). `first` says who moves first: `ask`
+(the default: before every game, wait for /first_player, which the game screen sends from
+its two buttons), `player` or `robot`.
 
+    /first_player std_msgs/msg/String  in   before a game: 'player' or 'robot' moves first
     /player_move  std_msgs/msg/Int8    in   the player's move, square 1-9
     /resume       std_msgs/msg/Empty   in   carry on after a HELP NEEDED message
     /new_game     std_msgs/msg/Empty   in   after a game: start the next one, board cleared
@@ -46,8 +49,10 @@ from enum import Enum, auto
 from unbeatabot.game import EMPTY, best_move, is_draw, legal_moves, other, winner
 
 RESUME_COMMAND = 'ros2 topic pub --once /resume std_msgs/msg/Empty'
+FIRST_COMMAND = 'ros2 topic pub --once /first_player std_msgs/msg/String "{data: player}"   (or robot)'
+FIRSTS = ('ask', 'player', 'robot')
 NEW_GAME_COMMAND = 'ros2 topic pub --once /new_game std_msgs/msg/Empty'
-TOKENS = {'X': 5, 'O': 4}       # the most tokens the robot can need in one game
+TOKENS = {True: 5, False: 4}    # the most tokens the robot can need in one game, by whether it moves first
 CAMERA_WAIT = 5.0               # seconds
 SETTLE = 2.0                    # seconds the camera gets to look again once the arm has parked
 STEADY = 1.5                    # seconds a new piece of the player's shape must stay to be their move
@@ -57,6 +62,7 @@ COVERED = '?'                   # in a camera reading: occupied, shape unknown
 
 class State(Enum):
     SETUP = auto()          # a game is about to start
+    CHOOSE_FIRST = auto()   # waiting for /first_player: who moves first
     PLAYER_TURN = auto()    # waiting for /player_move
     ROBOT_TURN = auto()     # the robot is choosing or making its move
     PICK_HELP = auto()      # waiting for /resume to try the pick again, or after a tray refill
@@ -164,10 +170,16 @@ class GameManager:
     """
 
     def __init__(self, arm, player='X', log=None, publish=None, camera=None, camera_wait=CAMERA_WAIT,
-                 camera_moves=True, steady=STEADY, clock=time.monotonic, spares=None, board_pieces=None):
+                 camera_moves=True, steady=STEADY, clock=time.monotonic, spares=None, board_pieces=None,
+                 first=None):
         player = str(player).upper()
         if player not in ('X', 'O'):
             raise ValueError(f'player must be X or O, not {player!r}')
+        # None keeps the classic rule, X moves first
+        first = ('player' if player == 'X' else 'robot') if first is None else str(first).lower()
+        if first not in FIRSTS:
+            raise ValueError(f'first must be one of {FIRSTS}, not {first!r}')
+        self.first = first
         self.arm = arm
         self.player, self.robot = player, other(player)
         self.log = log or logging.getLogger(__name__)
@@ -188,6 +200,7 @@ class GameManager:
     def _reset(self):
         self.board = EMPTY * 9      # only holds moves that are really on the board
         self.state = State.SETUP
+        self.first_shape = None     # the shape that moves first this game, once chosen
         self.spot = 0               # next unused tray spot (0-based)
         self.target = None          # square the robot is playing
         self._from_tray = True      # the token being moved came from the tray (not the camera's spares)
@@ -206,22 +219,49 @@ class GameManager:
         aiming = self.state in (State.ROBOT_TURN, State.PICK_HELP, State.PLACE_HELP)
         return {'board': self.board, 'player': self.player, 'robot': self.robot,
                 'state': self.state.name, 'robot_target': self.target if aiming else None,
-                'message': self.message, 'result': self.result, 'score': dict(self.score)}
+                'message': self.message, 'result': self.result, 'score': dict(self.score),
+                'first': self._first_mover()}
+
+    def _first_mover(self):
+        if self.first_shape is None:
+            return None
+        return 'player' if self.first_shape == self.player else 'robot'
 
     # Input
 
     def start(self):
-        """Park the arm and let X move first."""
+        """Park the arm, then ask who moves first or start with the configured side."""
         if self.state != State.SETUP:
             return
-        self._tell(f'New game: you are {self.player}, the robot is {self.robot}. '
-                   f'Load the tray with {self.robot} tokens.')
-        self.log.info(show(self.board))
-        if self.spots < TOKENS[self.robot] and not self._spares_on():
-            self.log.warning(f'The tray has {self.spots} spots in calibration.yaml, but the robot can need '
-                             f'{TOKENS[self.robot]} tokens in a game. It will ask for a refill when they run out.')
         self.arm.park()
-        if self.robot == 'X':
+        if self.first == 'ask':
+            self._tell(f'New game: you are {self.player}, the robot is {self.robot}. Who goes first?',
+                       State.CHOOSE_FIRST, command=FIRST_COMMAND)
+        else:
+            self._begin(self.first)
+
+    def choose_first(self, who):
+        """Start the game with 'player' or 'robot' moving first. Return False if it is not asked for."""
+        if self.state != State.CHOOSE_FIRST:
+            self.log.warning(f'Ignored /first_player: {self._why_not_now()}')
+            return False
+        who = str(who).strip().lower()
+        if who not in ('player', 'robot'):
+            self._tell(f"Rejected: {who!r} is not 'player' or 'robot'. Who goes first?", warn=True)
+            return False
+        self._begin(who)
+        return True
+
+    def _begin(self, who):
+        robot_first = who == 'robot'
+        self.first_shape = self.robot if robot_first else self.player
+        self._tell(f'New game: you are {self.player}, the robot is {self.robot}. '
+                   f'{"The robot goes" if robot_first else "You go"} first.')
+        self.log.info(show(self.board))
+        if self.spots < TOKENS[robot_first] and not self._spares_on():
+            self.log.warning(f'The tray has {self.spots} spots in calibration.yaml, but the robot can need '
+                             f'{TOKENS[robot_first]} tokens in a game. It will ask for a refill when they run out.')
+        if robot_first:
             self._robot_turn()
         elif self._board_matches():     # the board has to start empty, as it does for the robot
             self._wait_for_player()
@@ -260,10 +300,8 @@ class GameManager:
         else:
             self._tell('Checking the board again.')
             self._accept_board()
-            if self.board.count('X') == self.board.count('O'):
-                to_move = 'X'
-            else:
-                to_move = 'O'
+            first = self.first_shape or 'X'
+            to_move = first if self.board.count('X') == self.board.count('O') else other(first)
             if to_move == self.robot:
                 self._play_robot_move()
             else:
@@ -611,6 +649,8 @@ class GameManager:
             self.publish(snapshot)
 
     def _why_not_now(self):
+        if self.state == State.CHOOSE_FIRST:
+            return f'choose who goes first. Run: {FIRST_COMMAND}'
         if self.state == State.GAME_OVER:
             return f'the game is over. To play again run: {NEW_GAME_COMMAND}'
         if self.state in HELP_STATES:
@@ -644,7 +684,8 @@ def create_node(arm):
                        camera_moves=node.declare_parameter('camera_moves', True).value,
                        steady=node.declare_parameter('camera_steady', STEADY).value,
                        spares=spares,
-                       board_pieces=board_pieces)
+                       board_pieces=board_pieces,
+                       first=node.declare_parameter('first', 'ask').value)
     inbox = queue.Queue()
     waiting = threading.Event()     # set while the game is ready for the next input
 
@@ -665,6 +706,9 @@ def create_node(arm):
 
     def on_new_game(msg):
         offer(game.new_game, '/new_game')
+
+    def on_first_player(msg):
+        offer(lambda: game.choose_first(msg.data), f'/first_player {msg.data!r}')
 
     def on_board_state(msg):
         # Taken even while the robot is busy: the game thread may be waiting for it.
@@ -709,6 +753,7 @@ def create_node(arm):
     node.create_subscription(Int8, 'player_move', on_player_move, 10)
     node.create_subscription(Empty, 'resume', on_resume, 10)
     node.create_subscription(Empty, 'new_game', on_new_game, 10)
+    node.create_subscription(String, 'first_player', on_first_player, 10)
     node.create_subscription(String, 'board_state', on_board_state, 10)
     node.create_subscription(String, 'spare_pieces', on_spare_pieces, 10)
     node.create_subscription(String, 'board_pieces', on_board_pieces, 10)
