@@ -95,9 +95,8 @@ class BoardReader:
             return marker.centre
         return self.calibration.drop(marker.centre, self.layout.height_of(shape))
 
-    def spares(self, seen):
-        """[{id, shape, x, y, z, angle}] of the pieces standing off the board, in the arm's frame.
-        Empty without a calibration or when the board is not in view."""
+    def _pieces(self, seen, on_board):
+        """[{id, shape, x, y, z, angle}] of pieces on (`on_board=True`) or off (`False`) the board."""
         if self.calibration is None:
             return []
         h = board_homography(seen, self.layout)
@@ -111,12 +110,22 @@ class BoardReader:
             base = self._base(marker, shape)
             p = h @ np.array([base[0], base[1], 1.0])
             u, v = p[:2] / p[2] / size
-            if -CLEAR < u < 3 + CLEAR and -CLEAR < v < 3 + CLEAR:
-                continue        # on the board, or held over it
+            inside = -CLEAR < u < 3 + CLEAR and -CLEAR < v < 3 + CLEAR
+            if inside != on_board:
+                continue
             x, y, z, angle = token_pose(marker, self.calibration, self.layout)
             out.append({'id': int(marker_id), 'shape': shape, 'x': round(x, 4), 'y': round(y, 4),
                         'z': round(z, 4), 'angle': round(angle, 1)})
         return out
+
+    def spares(self, seen):
+        """[{id, shape, x, y, z, angle}] of the pieces standing off the board, in the arm's frame.
+        Empty without a calibration or when the board is not in view."""
+        return self._pieces(seen, on_board=False)
+
+    def board_pieces(self, seen):
+        """[{id, shape, x, y, z, angle}] of the pieces currently on the board, in the arm's frame."""
+        return self._pieces(seen, on_board=True)
 
     def _square_under(self, point, cells):
         """The covered square a token's marker at this pixel sits on, or None."""
@@ -196,6 +205,7 @@ def main(args=None):
     publisher = node.create_publisher(String, 'board_state', 10)
     # Only with a calibration: the game manager picks from /spare_pieces whenever anything publishes it.
     spare_publisher = node.create_publisher(String, 'spare_pieces', 10) if calibration is not None else None
+    board_pieces_publisher = node.create_publisher(String, 'board_pieces', 10) if calibration is not None else None
     reader = BoardReader(layout, still, calibration)
     state = {'board': None, 'read': time.monotonic()}
 
@@ -208,6 +218,8 @@ def main(args=None):
         now = time.monotonic()
         if spare_publisher is not None:
             spare_publisher.publish(String(data=json.dumps(reader.spares(seen))))
+        if board_pieces_publisher is not None:
+            board_pieces_publisher.publish(String(data=json.dumps(reader.board_pieces(seen))))
         board = reader.update(seen, now)
         for square in sorted(reader.wrong):
             log.error(f'The marker for square {square} (ID {layout.square_ids[square - 1]}) is not in square '

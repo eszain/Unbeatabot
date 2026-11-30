@@ -126,6 +126,7 @@ class SparePieces:
     def __init__(self, present=lambda: True, max_age=SPARE_AGE, clock=time.monotonic):
         self.present, self.max_age, self.clock = present, max_age, clock
         self._pieces, self._at = None, None
+        self._homes = {}
         self._lock = threading.Lock()
 
     def update(self, pieces):
@@ -135,6 +136,8 @@ class SparePieces:
             return False
         with self._lock:
             self._pieces, self._at = [dict(p) for p in pieces], self.clock()
+            for p in self._pieces:
+                self._homes.setdefault(p['id'], dict(p))
         return True
 
     def fresh(self):
@@ -142,6 +145,12 @@ class SparePieces:
             if self._at is None or self.clock() - self._at > self.max_age:
                 return None
             return list(self._pieces)
+
+    def home_of(self, piece_id):
+        """The first off-board pose seen for this marker ID, or None if never seen off-board."""
+        with self._lock:
+            home = self._homes.get(piece_id)
+            return dict(home) if home is not None else None
 
 
 class GameManager:
@@ -155,7 +164,7 @@ class GameManager:
     """
 
     def __init__(self, arm, player='X', log=None, publish=None, camera=None, camera_wait=CAMERA_WAIT,
-                 camera_moves=True, steady=STEADY, clock=time.monotonic, spares=None):
+                 camera_moves=True, steady=STEADY, clock=time.monotonic, spares=None, board_pieces=None):
         player = str(player).upper()
         if player not in ('X', 'O'):
             raise ValueError(f'player must be X or O, not {player!r}')
@@ -166,6 +175,7 @@ class GameManager:
         self.camera, self.camera_wait = camera, camera_wait
         self.camera_moves, self.steady, self.clock = camera_moves, steady, clock
         self.spares = spares
+        self.board_pieces = board_pieces
         tray = getattr(arm, 'tray', None)       # Arm loads the spots from calibration.yaml
         self.spots = max(TOKENS.values()) if tray is None else len(tray)
         if not self.spots and spares is None:
@@ -181,6 +191,7 @@ class GameManager:
         self.spot = 0               # next unused tray spot (0-based)
         self.target = None          # square the robot is playing
         self._from_tray = True      # the token being moved came from the tray (not the camera's spares)
+        self._robot_tray = {}       # {board square: tray spot} for tray-mode cleanup
         self.result = None          # 'player', 'robot' or 'draw' once the game is over
         self._unseen = False        # PLACE_HELP was asked because the camera saw no token
         self._overruled = set()     # camera disagreements the player has dismissed this game
@@ -352,6 +363,7 @@ class GameManager:
         """The robot's token is on the target square: record it, get out of the way, check the game."""
         self._record(self.target, self.robot)
         if self._from_tray:
+            self._robot_tray[self.target] = self.spot
             self.spot += 1
         if not parked:
             self.arm.park()
@@ -368,6 +380,53 @@ class GameManager:
         self._tell(f'{shape} on square {square}.')
         self.log.info(show(self.board))
 
+    def _return_pieces(self):
+        """Return pieces from the board back to their original positions outside the board."""
+        if self.board_pieces is not None and self.board_pieces.present() and (
+                hasattr(self.arm, 'pick_at') and hasattr(self.arm, 'place_at')):
+            # Wait briefly so the camera sees the board cleanly after the final park/move.
+            time.sleep(0.4)
+            on_board = sorted(self.board_pieces.fresh() or [],
+                              key=lambda p: (0 if p['shape'] == 'O' else 1, p['id']))
+            if on_board:
+                self._tell('Returning pieces to their original spots outside the board. Keep clear of the arm.')
+            failed = []
+            for piece in on_board:
+                home = self.spares.home_of(piece['id']) if self.spares is not None else None
+                if home is None:
+                    self.log.warning(f"No saved home spot for {piece['shape']} (marker {piece['id']}); skipping.")
+                    failed.append(piece['id'])
+                    continue
+                self.log.info(f"Returning {piece['shape']} (marker {piece['id']}) from "
+                              f"({piece['x']:.3f}, {piece['y']:.3f}) to ({home['x']:.3f}, {home['y']:.3f}).")
+                pick_fn = getattr(self.arm, 'pick_from_board', self.arm.pick_at)
+                picked = pick_fn(piece['shape'], piece['x'], piece['y'], piece['z'], piece['angle'])
+                if not picked:
+                    failed.append(piece['id'])
+                    continue
+                if hasattr(self.arm, 'place_off_board'):
+                    placed = self.arm.place_off_board(piece['shape'], home['x'], home['y'], home['z'])
+                else:
+                    placed = self.arm.place_at(piece['shape'], home['x'], home['y'], home['z'], home['angle'])
+                if not placed:
+                    failed.append(piece['id'])
+                    self.log.warning(f"Could not place {piece['shape']} (marker {piece['id']}) back at "
+                                     f"({home['x']:.3f}, {home['y']:.3f}); stopping cleanup so held piece is safe.")
+                    break
+            if failed:
+                self.log.warning(f'Could not return marker(s) {failed} to their home spots.')
+            if on_board:
+                self.arm.park()
+            return
+        if self._robot_tray and hasattr(self.arm, 'return_to_tray'):
+            failed = []
+            for square, spot in sorted(self._robot_tray.items()):
+                if not self.arm.return_to_tray(self.robot, square, spot):
+                    failed.append(square)
+            if failed:
+                self.log.warning(f'Could not return robot tokens from squares {failed} to the tray.')
+            self.arm.park()
+
     def _check_over(self):
         """End the game, score it and announce the result if there is a win or a draw."""
         win = winner(self.board)
@@ -375,8 +434,9 @@ class GameManager:
             return False
         self.result = 'draw' if win is None else 'player' if win == self.player else 'robot'
         self.score[self.result] += 1
+        self._return_pieces()
         outcome = {'draw': 'a draw', 'player': 'you win', 'robot': 'the robot wins'}[self.result]
-        self._tell(f'Game over: {outcome}. Clear the board and refill the tray with {self.robot} tokens, '
+        self._tell(f'Game over: {outcome}. Check the pieces outside the board, '
                    'then send /new_game.', State.GAME_OVER, command=NEW_GAME_COMMAND)
         self.log.info(f'Score: you {self.score["player"]}, robot {self.score["robot"]}, '
                       f'draws {self.score["draw"]}.')
@@ -574,15 +634,17 @@ def create_node(arm):
     states = node.create_publisher(
         String, 'game_state', QoSProfile(depth=10, durability=DurabilityPolicy.TRANSIENT_LOCAL))
     camera = CameraBoard(lambda: node.count_publishers('board_state') > 0)
-    spares = SparePieces(lambda: node.count_publishers('spare_pieces') > 0,
-                         node.declare_parameter('spare_age', SPARE_AGE).value)
+    spare_age = node.declare_parameter('spare_age', SPARE_AGE).value
+    spares = SparePieces(lambda: node.count_publishers('spare_pieces') > 0, spare_age)
+    board_pieces = SparePieces(lambda: node.count_publishers('board_pieces') > 0, spare_age)
     game = GameManager(arm, node.declare_parameter('player', 'X').value, node.get_logger(),
                        publish=lambda snapshot: states.publish(String(data=json.dumps(snapshot))),
                        camera=camera,
                        camera_wait=node.declare_parameter('camera_wait', CAMERA_WAIT).value,
                        camera_moves=node.declare_parameter('camera_moves', True).value,
                        steady=node.declare_parameter('camera_steady', STEADY).value,
-                       spares=spares)
+                       spares=spares,
+                       board_pieces=board_pieces)
     inbox = queue.Queue()
     waiting = threading.Event()     # set while the game is ready for the next input
 
@@ -618,6 +680,15 @@ def create_node(arm):
             node.get_logger().warning('Ignored /spare_pieces: expected a JSON list of pieces.',
                                       throttle_duration_sec=5.0)
 
+    def on_board_pieces(msg):
+        try:
+            pieces = json.loads(msg.data)
+        except ValueError:
+            pieces = None
+        if not board_pieces.update(pieces):
+            node.get_logger().warning('Ignored /board_pieces: expected a JSON list of pieces.',
+                                      throttle_duration_sec=5.0)
+
     def play():
         game.start()
         waiting.set()
@@ -640,6 +711,7 @@ def create_node(arm):
     node.create_subscription(Empty, 'new_game', on_new_game, 10)
     node.create_subscription(String, 'board_state', on_board_state, 10)
     node.create_subscription(String, 'spare_pieces', on_spare_pieces, 10)
+    node.create_subscription(String, 'board_pieces', on_board_pieces, 10)
     return node, game, play
 
 

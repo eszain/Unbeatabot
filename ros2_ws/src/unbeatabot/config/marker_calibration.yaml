@@ -1,13 +1,28 @@
-# Pixels to the arm base frame for the fixed camera. Refit if the camera or arm moves.
+# Written by tools/check_markers.py calibrate. Redo it if the camera, arm or board markers move.
+# planes: camera pixels to the arm base frame at the table. camera: where the lens is (metres),
+# for markers above the table. board: learned from the markers, in metres.
 planes:
-- homography:
-  - - -0.00022440744356487386
-    - 0.0014402786809256047
-    - -0.11026032880189593
-  - - 0.0008915679748768422
-    - 5.32263085378918e-05
-    - -0.5401946955891741
-  - - -0.00041400865168366303
-    - 0.0010403689255667839
-    - 1.0
-  z: -0.02
+- z: -0.0018
+  homography:
+  - [-6.426743526444028e-05, 0.0015316842604550412, -0.058607586882369285]
+  - [0.0008690926068234066, -1.5451067891167167e-05, -0.5451538500267465]
+  - [-8.680436896325425e-05, 0.0012340303538339854, 1.0]
+camera: [0.73, -0.0651, 0.3119]
+board:
+  square_size: 0.1115
+  points:
+    10: [0.0572, 0.0559]
+    11: [0.167, 0.0526]
+    12: [0.2774, 0.0566]
+    13: [0.0557, 0.1679]
+    14: [0.1666, 0.1691]
+    15: [0.2796, 0.169]
+    16: [0.0556, 0.2796]
+    17: [0.1658, 0.2763]
+    18: [0.2802, 0.2779]
+    0: [-0.0053, -0.009]
+    1: [0.331, 0.0019]
+    2: [0.3374, 0.3252]
+    3: [0.0066, 0.3319]
+  x_height: 0.023
+  o_height: 0.0206

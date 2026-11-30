@@ -1,20 +1,13 @@
 # Board and tray positions in the arm's base frame (metres), as reported by /get_tool.
-# Written by `ros2 run unbeatabot teach` on the real arm.
-# Board measured 2026-11-27: corner_1 and corner_3 pointed at with the closed fingertip 1 cm above the
-# paper, checked from straight above and by camera. The sheet is a 33.5 cm square (ruler); the two
-# pointed corners are 33.46 cm apart. corner_7 is past the arm's reach pointing down, so it is
-# corner_1 plus 33.5 cm along the board's edge (the board is turned 3.4 degrees to the arm).
-# The 9 ArUco square markers agree with these squares within 5 mm (docs/markers.md on devyansh/work).
-# z is the table: the closed fingertips touch it at tool z -0.02.
-# Square 1 is the top-left square in the camera picture with the camera facing the arm across the
-# board: the square next to the arm on the O side (-y).
-square_size: 0.1117
-corner_1: [0.191, -0.167, -0.02]  # outer corner next to square 1 (confirmed at a -0.01 m hover after a 4 cm -x sheet shift, 2026-11-30)
-corner_3: [0.183, 0.176, -0.02]   # outer corner next to square 3 (confirmed at a -0.01 m hover after a 4 cm -x sheet shift, 2026-11-30)
-corner_7: [0.526, -0.159, -0.02]  # derived from corners 1/3 and the 335.1 mm board side; do not drive to this far corner
-corner_9: [0.518, 0.176, -0.02]   # derived validation corner; not consumed by arm.py
-tray:                           # the robot's O tokens, used in order. Taught 2026-11-30: the fingertip hovered over
-  - [0.18, -0.26, -0.02]        # each spot and the token was centred under it by eye. A row along the board's
-  - [0.26, -0.26, -0.02]        # O edge, 8 cm apart (tokens are 7 cm across); x 0.42 is the last spot in reach.
-  - [0.34, -0.26, -0.02]
-  - [0.42, -0.26, -0.02]
+# Written by `ros2 run unbeatabot teach`. corner_1, corner_3 and corner_7 are the outer
+# board corners next to squares 1, 3 and 7. Tray spots are used in order.
+square_size: 0.1115
+corner_1: [0.1829, -0.1592, -0.0018]
+corner_3: [0.1794, 0.1787, -0.0018]
+corner_7: [0.513, -0.1605, -0.0018]
+corner_9: [0.518, 0.176, -0.0018]
+tray:
+- [0.18, -0.26, -0.0018]
+- [0.26, -0.26, -0.0018]
+- [0.34, -0.26, -0.0018]
+- [0.42, -0.26, -0.0018]
