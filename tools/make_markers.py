@@ -126,11 +126,11 @@ def guide_page(layout):
     xs, os_ = f'{layout.x_ids[0]}-{layout.x_ids[-1]}', f'{layout.o_ids[0]}-{layout.o_ids[-1]}'
     lines = [
         ('BOARD', True),
-        (f'- Squares (IDs 10-18, {mm["square"]} mm): stick one in the middle of each square, all facing the same way.',
-         False),
-        (f'- Corners (IDs 0-3, {mm["corner"]} mm): centre each {off_mm} mm out from the grid corner, along both edges.',
-         False),
-        ('  Your paper ends at the grid, so stick them to card under the board, or to the table.', False),
+        (f'- Squares (IDs 10-18, {mm["square"]} mm): one in the middle of each square, as close as you can.', False),
+        ('  Calibration takes them as the square centres and tells you if one is off.', False),
+        (f'- Corners (IDs 0-3, {mm["corner"]} mm): just outside each grid corner, about {off_mm} mm out.', False),
+        ('  Exact placement doesn\'t matter: calibration reads where they are. They must move with', False),
+        ('  the board, so stick them to card under it, or to the table if the board stays put.', False),
         ('PIECES', True),
         (f'- X (IDs {xs}, {mm["x_token"]} mm): one on the middle square of each plus.', False),
         ('  Line the marker\'s edges up with the plus\'s arms.', False),

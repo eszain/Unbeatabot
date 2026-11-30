@@ -7,9 +7,10 @@ import numpy as np
 import pytest
 
 from unbeatabot.markers import (COVERED, EMPTY, Calibration, Layout, MarkerWatcher, detect, free_tokens, grip_yaws,
+                                learn_board,
                                 marker_image, read_board, square_targets)
 
-LAYOUT = Layout.load()
+LAYOUT = Layout.load(learned=False)     # the synthetic board is drawn from markers.yaml
 PX_PER_MM = 3.0
 TABLE_MM = (800, 600)
 BOARD_AT_MM = (230, 140)       # where the grid's corner next to square 1 is on the table
@@ -227,3 +228,27 @@ def test_the_watcher_reports_only_the_players_settled_move():
         (two, 9.0), (two, 10.1),
     ]]
     assert [m for m in moves if m is not None] == [5, 9]
+
+
+def test_the_board_is_learned_from_the_square_markers_alone():
+    board = learn_board(detect(scene({})), LAYOUT)
+    s, o = LAYOUT.square_size, LAYOUT.corner_offset
+    for marker_id, (u, v) in LAYOUT.fixed_points().items():          # in squares, nothing measured
+        assert math.hypot(board.points[marker_id][0] - u / s, board.points[marker_id][1] - v / s) < 0.02, marker_id
+    assert max(board.off_centre.values()) < 0.02
+    assert board.points[LAYOUT.corner_ids[0]][0] == pytest.approx(-o / s, abs=0.02)
+
+
+def test_too_few_square_markers_to_learn_from():
+    seen = detect(scene({}, hidden=LAYOUT.square_ids[:4]))
+    assert learn_board(seen, LAYOUT) is None
+
+
+def test_a_learned_board_reads_like_the_measured_one():
+    board = learn_board(detect(scene({})), LAYOUT)
+    s = LAYOUT.square_size
+    learned = LAYOUT.with_board({'square_size': s, 'points': {i: (u * s, v * s) for i, (u, v) in board.points.items()},
+                                 'x_height': 0.025})
+    assert learned.x_height == 0.025 and learned.o_height == LAYOUT.o_height
+    tokens = {1: (30, 0), 5: (20, 30), 9: (21, -70)}
+    assert read_board(detect(scene(tokens)), learned) == read_board(detect(scene(tokens)), LAYOUT) == 'O   X   X'

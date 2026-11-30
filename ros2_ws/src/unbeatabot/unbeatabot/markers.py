@@ -22,7 +22,7 @@ second height (token tops), and stays valid until the camera or the arm is moved
 """
 import math
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import cv2
 import numpy as np
@@ -46,10 +46,13 @@ class Layout:
     grip_offset: float = 0.0
     dictionary: str = 'DICT_4X4_50'
     print_mm: dict = field(default_factory=lambda: {'corner': 30, 'square': 30, 'x_token': 15, 'o_token': 30})
+    points: dict = None     # {id: (u, v)} learned by calibration; None uses square_size and corner_offset
 
     @classmethod
-    def load(cls, path=None):
-        """Read config/markers.yaml (the source tree's copy unless a path is given)."""
+    def load(cls, path=None, learned=True):
+        """Read config/markers.yaml (the source tree's copy unless a path is given). With `learned`,
+        a board learned by calibration (the `board` part of marker_calibration.yaml next to it)
+        replaces the square size, marker positions and piece heights written in markers.yaml."""
         import yaml
 
         if path is None:
@@ -61,7 +64,24 @@ class Layout:
             data = yaml.safe_load(f)
         for key in ('corner_ids', 'square_ids', 'x_ids', 'o_ids'):
             data[key] = tuple(data[key])
-        return cls(**data)
+        layout = cls(**data)
+        board_file = os.path.join(os.path.dirname(path), 'marker_calibration.yaml')
+        if learned and os.path.exists(board_file):
+            with open(board_file) as f:
+                board = (yaml.safe_load(f) or {}).get('board')
+            if board:
+                layout = layout.with_board(board)
+        return layout
+
+    def with_board(self, board):
+        """A copy that uses a learned board: {'square_size': m, 'points': {id: [u, v]}} and optionally
+        'x_height' and 'o_height', all in metres."""
+        changes = {'square_size': float(board['square_size']),
+                   'points': {int(i): (float(p[0]), float(p[1])) for i, p in board['points'].items()}}
+        for key in ('x_height', 'o_height'):
+            if key in board:
+                changes[key] = float(board[key])
+        return replace(self, **changes)
 
     def shape_of(self, marker_id):
         """'X' or 'O' for a token's marker, None for anything else."""
@@ -73,6 +93,8 @@ class Layout:
 
     def fixed_points(self):
         """{id: (u, v)} board coordinates of the corner and square markers' centres."""
+        if self.points:
+            return dict(self.points)
         s, o = self.square_size, self.corner_offset
         far = 3 * s + o
         points = dict(zip(self.corner_ids, [(-o, -o), (far, -o), (far, far), (-o, far)]))
@@ -185,6 +207,44 @@ def board_homography(seen, layout):
     method = cv2.RANSAC if len(ids) >= 6 else 0      # with spare points, drop a misplaced marker
     h, _ = cv2.findHomography(pixels, board, method, 0.2 * layout.square_size)
     return h
+
+
+@dataclass
+class LearnedBoard:
+    """The board as seen once while empty, in squares (1 = one square's side), from learn_board."""
+
+    to_squares: np.ndarray      # 3x3: pixels to board coordinates in squares
+    points: dict                # {id: (u, v)} in squares, for every board marker in view
+    off_centre: dict            # {square marker id: how far it is from its square's centre, in squares}
+
+    def pixel(self, u, v):
+        """Where board point (u, v), in squares, is in the picture."""
+        return _apply(np.linalg.inv(self.to_squares), (u, v))
+
+
+def learn_board(seen, layout, need=6):
+    """Learn where the board and its corner markers are, with nothing measured: each square marker
+    is taken to sit in the middle of its square, so the square markers alone give the grid, in
+    squares. The corner markers can then be anywhere near the corners; their place is read off.
+    Take the picture with the board empty. None if fewer than `need` square markers are in view."""
+    ids = [i for i in layout.square_ids if i in seen]
+    if len(ids) < need:
+        return None
+    ideal = {i: square_centre(n, 1.0) for n, i in enumerate(layout.square_ids, start=1)}
+    pixels = np.array([seen[i].centre for i in ids], np.float64)
+    h, _ = cv2.findHomography(pixels, np.array([ideal[i] for i in ids], np.float64), 0)
+    if h is None:
+        return None
+    points, off = {}, {}
+    for i in ids:
+        p = _apply(h, seen[i].centre)
+        points[i] = (float(p[0]), float(p[1]))
+        off[i] = float(math.hypot(p[0] - ideal[i][0], p[1] - ideal[i][1]))
+    for i in layout.corner_ids:
+        if i in seen:
+            p = _apply(h, seen[i].centre)
+            points[i] = (float(p[0]), float(p[1]))
+    return LearnedBoard(h, points, off)
 
 
 def locate_tokens(seen, layout, h=None):
