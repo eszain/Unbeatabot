@@ -23,6 +23,8 @@ tools/arm_cli.py                 drive the real arm by hand, one guarded command
 tools/snap.py                    one camera frame, plus a copy with the squares numbered
 tools/record_moves.py            save a frame each time the board settles (real test photos)
 docs/arm_tests.md                everything measured on the arm so far
+docs/first_game_ubuntu.md        first run on one Ubuntu machine: set up, calibrate, run
+docs/first_game_windows.md       the same on a Windows laptop with ROS in WSL
 ```
 
 ## Current state (branch `feature/lab-bringup`, 2026-11-27)
@@ -35,7 +37,7 @@ docs/arm_tests.md                everything measured on the arm so far
 - **Camera:** Microsoft LifeCam Studio on a tripod, facing the arm across the board.
   - **Square numbering:** square 1 is the top-left square in the camera picture, next to the arm on the O side. The numbering follows the camera, so if the camera moves, check it again with `tools/snap.py`.
   - **Settings:** manual focus 15 with autofocus off, because autofocus hunts on the plain white sheet. Compressed (MJPG) 1280x720, because uncompressed video comes out black on the laptop's USB.
-  - **Device number:** on the Windows laptop it is device 1 (0 is the built-in webcam). Plug it straight into the laptop. After being moved it once stopped opening until it was replugged.
+  - **Device number:** on the Windows laptop it is device 1 (0 is the built-in webcam). On Ubuntu, find it with `v4l2-ctl --list-devices` (the LifeCam's `/dev/videoN`). Plug it straight into the machine. After being moved it once stopped opening until it was replugged.
 - **Tokens:** black foam, thick and soft. The X is a cross and the O a disc. In the photos they lean into the next square because they are tall, and `vision.py` allows for that. Right now the O's sit on the arm's -y side of the board and the X's on its +y side.
 
 ### Arm facts measured (base frame, metres)

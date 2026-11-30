@@ -1,18 +1,21 @@
-# Running everything and playing the first game
+# First run on Ubuntu: set up, calibrate, run
 
-Three parts, for the **lab laptop** (Windows + WSL Ubuntu 24.04): **set up**, **calibrate**, **run**.
+On a Windows laptop with ROS in WSL? Use [first_game_windows.md](first_game_windows.md) instead.
+
+Three parts, on the **Ubuntu** lab machine (24.04, ROS 2 Jazzy) with the camera and the arm plugged
+into it: **set up**, **calibrate**, **run**.
 
 **Every step that moves the arm:** a hand on the e-stop, the space around it clear, and stop at the
 first surprise.
 
-More detail: [calibration_steps.md](calibration_steps.md) (calibration), [markers.md](markers.md)
+More detail: [calibration_steps.md](calibration_steps.md) (calibration; on Ubuntu leave out `--save-view` and `--view`), [markers.md](markers.md)
 (how the markers work), `HANDOFF.md` (arm facts and gotchas).
 
 ---
 
 ## 1. Set up
 
-**Software (once, in WSL)**
+**Software (once)**
 
 1. Get the latest code:
 
@@ -35,7 +38,7 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
    cd ~/Unbeatabot/ros2_ws && rosdep install --from-paths src --ignore-src -y && colcon build --symlink-install
    ```
 
-4. In **every WSL terminal** from now on:
+4. In **every terminal** from now on:
 
    ```bash
    cd ~/Unbeatabot/ros2_ws && source install/setup.bash && export ROS_DOMAIN_ID=87 ROS_LOCALHOST_ONLY=1 && cd ..
@@ -56,23 +59,12 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
 
 **The camera**
 
-6. Get the camera into WSL, so the camera and ROS run in one program. In **Windows PowerShell, as
-   administrator**:
-
-   ```powershell
-   usbipd list
-   ```
-
-   Find the LifeCam's bus ID, then:
-
-   ```powershell
-   usbipd bind --busid <ID>; usbipd attach --wsl --busid <ID>
-   ```
-
-   Back in WSL, check it arrived (`/dev/video0` should be listed; use `--camera 0` below):
+6. Plug the LifeCam straight into the machine and find its device number. It is the
+   `/dev/videoN` listed under the LifeCam; this guide uses `0`, so put your `N` wherever it says
+   `--camera 0` or `camera:=0`:
 
    ```bash
-   ls /dev/video*
+   v4l2-ctl --list-devices
    ```
 
 7. Check the camera reads the markers:
@@ -188,7 +180,5 @@ Do this the first time, and again whenever the camera or the board moves.
   calibrate again.
 - **An X is picked into its notches:** the fingers should close across the flat ends of the cross.
   Check the X's marker is stuck with its edges along the arms.
-- **No `/dev/video0` in WSL:** the WSL kernel has no webcam support. Calibrate in two halves (the
-  `--save-view` / `--view` steps in [calibration_steps.md](calibration_steps.md)) and play by
-  clicking the squares: leave out `input:=markers camera:=0`. Without the camera the robot takes its
-  O pieces from the taught tray spots, so put them there first.
+- **The camera won't open or the picture is black:** replug it straight into the machine (not a
+  hub), check its number with `v4l2-ctl --list-devices`, and try again.
