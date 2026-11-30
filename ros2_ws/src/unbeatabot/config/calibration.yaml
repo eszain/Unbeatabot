@@ -9,8 +9,8 @@
 # Square 1 is the top-left square in the camera picture with the camera facing the arm across the
 # board: the square next to the arm on the O side (-y).
 square_size: 0.1117
-corner_1: [0.188, -0.167, -0.02]  # outer corner next to square 1 (pointed at)
-corner_3: [0.168, 0.167, -0.02]   # outer corner next to square 3 (pointed at)
+corner_1: [0.233, -0.167, -0.02]  # outer corner next to square 1 (pointed at, 2026-11-30 after the sheet moved)
+corner_3: [0.223, 0.177, -0.02]   # outer corner next to square 3 (pointed at, 2026-11-30)
 corner_7: [0.522, -0.147, -0.02]  # outer corner next to square 7 (from the square; out of reach)
 tray:                           # the robot's O tokens, used in order. Taught 2026-11-30: the fingertip hovered over
   - [0.18, -0.26, -0.02]        # each spot and the token was centred under it by eye. A row along the board's
