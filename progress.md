@@ -17,7 +17,7 @@ The arm and camera are off. Two branches hold today's work:
 - **Sheet size:** a 33.5 cm square by ruler, so the squares are 11.17 cm. The two pointed corners are 33.46 cm apart, which checks out.
 - **Turn:** the board sits 3.4 degrees turned from the arm's axes.
 - **Out of reach:** the far corners. Pointing down, the arm reaches about x 0.51 along that edge. The far squares' centres (x about 0.46) are reachable.
-- **Reach map:** `docs/reach_pointing_down.csv` gained a z 0.06 layer, the approach height over the board, from the arm's own IK. One isolated miss at (0.25, 0.15, 0.06) was marked reachable by hand: the arm reaches that spot at z 0 and 0.09 and at every grid point around it. **Re-check it** with `tools/check_wrist_model.py` when the arm is on.
+- **Reach map:** `docs/reach_pointing_down.csv` gained a z 0.06 layer, the approach height over the board, from the arm's own IK. One isolated miss at (0.25, 0.15, 0.06) came from a bad starting guess for the IK; asked again on 2026-11-30 from a pointing-down guess, the arm confirms it is reachable.
 
 ## Markers: detection and calibration (this branch)
 
@@ -55,11 +55,16 @@ The arm and camera are off. Two branches hold today's work:
   - `tools/arm_cli.py` now stops when a move ends more than 5 mm short.
 - **The LifeCam needs MJPG at 1280x720 and focus 15.** It stopped sending frames after being opened and closed several times. Keep one handle open; replugging it fixes it.
 
+## 2026-11-30 check
+
+- **Arm:** on and ready (no fault), but it sagged when it was powered off at Home: the tool is next to the base at z -0.032, tilted 21 degrees. Bring it up with a supervised move before anything else.
+- **Camera:** works (sharp, 1280x720 MJPG), but it has moved. The near edge of the board is cut off at the bottom of the picture, so the near corner markers wouldn't be seen. The picture is also overexposed (the pen grid lines wash out). Re-aim it to see the whole sheet plus a margin, then refit the marker calibration (the one on this branch is for the old camera position).
+- **Markers:** not placed yet.
+
 ## Next
 
 1. Fix the markers on the table (list above), then run `check_markers.py camera` again.
 2. Refit the marker calibration if the camera has moved.
-3. With the arm on, re-check the z 0.06 reach layer.
-4. Try grasping an O.
-5. Either measure the tray spots, or switch `Arm.pick` to marker positions (`free_tokens`).
-6. Run `arm.py` pick and place with the measured `calibration.yaml` on the real arm.
+3. Try grasping an O.
+4. Either measure the tray spots, or switch `Arm.pick` to marker positions (`free_tokens`).
+5. Run `arm.py` pick and place with the measured `calibration.yaml` on the real arm.
