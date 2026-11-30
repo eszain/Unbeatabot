@@ -90,7 +90,7 @@ tokens shaped like the real ones: square centres within 0.1 mm, tokens within 0.
 |---|---|---|
 | `camera` | a camera | Live view with every marker outlined and the board as read. Press q, and it lists how often each marker was read (90 % or more is OK). |
 | `calibrate` | camera + arm driver | Learns the board from the square markers, then asks you to touch 4 or more markers (and optionally a piece top) with the gripper. Saves `config/marker_calibration.yaml` and offers to update `calibration.yaml`. See above. |
-| `reach` | calibration | Prints where every square, corner and piece is in the arm's frame, and whether the arm can point down at it and above it. Nothing moves. |
+| `reach` | calibration | Prints where every square, corner and piece is in the arm's frame, and whether the arm can point down there at the grasp height and the approach height from `grasp.yaml` (the gripper never goes lower). Nothing moves. |
 | `move` | calibration + arm driver | **Moves the arm.** Goes home, then hovers `--hover` (10 cm, at least 5 cm) above each marker, asking before every move, and asks whether it is centred. |
 
 ```bash
@@ -102,7 +102,24 @@ python3 tools/check_markers.py move
 ```
 
 With `fake_arm` at home, type `x y z` at each calibrate prompt instead of touching, since the fake arm
-can't be jogged. `--image photo.jpg` runs `camera` or `reach` on a photo.
+can't be jogged. `--image photo.jpg` uses a photo in place of the camera.
+
+**The camera** is opened as MJPG at 1280 x 720 with a fixed focus of 15, which suits the lab's LifeCam
+Studio: uncompressed frames came out black on the laptop's USB, and its autofocus hunts on the white
+board. Change them with `--width`, `--height` and `--focus` (-1 keeps autofocus). The X markers read
+only about half the time at 720p in the lab, so use a 1080p camera if you have one. If the picture is
+black, the script says so.
+
+**Camera on Windows, ROS in WSL.** One program can't reach both, so save what the camera sees and
+finish where ROS runs. Keep the camera and the board still in between:
+
+```bash
+python3 tools/check_markers.py calibrate --save-view view.yaml     # Windows, where the camera is
+python3 tools/check_markers.py calibrate --view view.yaml          # WSL, with the arm driver running
+python3 tools/check_markers.py move --view view.yaml               # reach takes --view too
+```
+
+From WSL the Windows file is under `/mnt/c/...`. Save a new view for `move` whenever pieces move.
 
 ## Still to do
 

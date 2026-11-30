@@ -8,7 +8,13 @@ so source the workspace first and have the arm driver (or fake_arm) running.
     python3 tools/check_markers.py reach         # where each marker is for the arm, and can it get there (no motion)
     python3 tools/check_markers.py move          # move the arm above each marker in turn, asking first (MOVES THE ARM)
 
-Options: --camera 0 (a device number or a stream URL), --image photo.jpg (camera and reach only),
+With the camera and ROS on different systems, save what the camera sees, then use it where ROS is:
+    python3 tools/check_markers.py calibrate --save-view view.yaml     # where the camera is
+    python3 tools/check_markers.py calibrate --view view.yaml          # where ROS and the arm are
+    python3 tools/check_markers.py move --view view.yaml               # also works for reach
+
+Options: --camera 0 (a device number or a stream URL), --width 1280 --height 720 --focus 15 (-1: autofocus),
+--image photo.jpg (camera, reach and calibrate),
 --calibration PATH, --hover 0.10 (metres above a marker for move), --no-window, --seconds 10.
 """
 import argparse
@@ -39,23 +45,44 @@ MIN_HOVER = 0.05            # metres: move never goes lower than this above a ma
 # ---------------------------------------------------------------- camera
 
 class Camera:
-    """Frames from a camera, or the same photo over and over."""
+    """Frames from a camera, or the same photo over and over.
 
-    def __init__(self, source='0', image=None):
+    A camera device is opened as MJPG (compressed): uncompressed frames can be too much for a laptop's
+    USB port and come out black. The size and a fixed focus come from the options; the defaults suit
+    the lab's LifeCam Studio (1280x720, focus 15; its autofocus hunts on the plain white board).
+    """
+
+    def __init__(self, source='0', image=None, width=1280, height=720, focus=15):
         self.photo = None
         if image:
             self.photo = cv2.imread(image)
             if self.photo is None:
                 sys.exit(f'Cannot read the picture {image!r}.')
             return
-        self.cap = cv2.VideoCapture(int(source) if str(source).isdigit() else str(source))
+        if not str(source).isdigit():
+            self.cap = cv2.VideoCapture(str(source))
+        else:
+            self.cap = cv2.VideoCapture(int(source))
+            self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+            if focus >= 0:
+                self.cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)
+                self.cap.set(cv2.CAP_PROP_FOCUS, focus)
         if not self.cap.isOpened():
             sys.exit(f'Cannot open camera {source!r}. Try --camera 1, or a stream URL.')
-        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)       # the small X markers need the pixels
-        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
-        for _ in range(10):                                 # let exposure and focus settle
+        for _ in range(10):                                 # let the exposure settle
             self.cap.read()
-        self.cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)             # a camera that keeps refocusing jitters
+        frame = self.frame()
+        print(f'Camera {source}: {frame.shape[1]}x{frame.shape[0]}')
+        if frame.mean() < 3:
+            print('  The picture is black. Try a smaller size (--width 640 --height 480), another USB port,'
+                  ' or replug the camera.')
+
+    @classmethod
+    def from_args(cls, args, photo_allowed=True):
+        image = args.image if photo_allowed else None
+        return cls(args.camera, image, args.width, args.height, args.focus)
 
     def frame(self):
         if self.photo is not None:
@@ -103,7 +130,7 @@ def draw(frame, seen, layout, board):
 
 def check_camera(args, layout):
     """Read markers frame after frame and report how reliably each one is seen."""
-    camera = Camera(args.camera, args.image)
+    camera = Camera.from_args(args)
     seconds = args.seconds or (10 if args.no_window else None)
     counts, frames, start = {}, 0, time.monotonic()
     while True:
@@ -120,7 +147,8 @@ def check_camera(args, layout):
                 break
         if args.image or (seconds and time.monotonic() - start > seconds):
             break
-    cv2.destroyAllWindows()
+    if not args.no_window:              # OpenCV built without windows has no destroyAllWindows
+        cv2.destroyAllWindows()
 
     print(f'\n{frames} frame(s). A marker is reliable if it was read in at least {GOOD:.0%} of them.\n')
     print(f'{"ID":>4}  {"what":<20} {"read":>6}  result')
@@ -177,6 +205,11 @@ def in_reach(reach, x, y, z):
     return all(reach[(gx, gy, gz)] for gx in around(xs, x) for gy in around(ys, y) for gz in around(zs, z))
 
 
+def load_yaml_file(path):
+    with open(path) as f:
+        return yaml.safe_load(f)
+
+
 def load_calibration(path):
     if not os.path.exists(path):
         sys.exit(f'No calibration at {path}. Run: python3 tools/check_markers.py calibrate')
@@ -209,19 +242,25 @@ def targets(seen, layout, calibration, table_z):
 def check_reach(args, layout):
     """Where each marker is for the arm, and whether the arm can point down there. Nothing moves."""
     calibration, table_z = load_calibration(args.calibration)
-    seen = look(Camera(args.camera, args.image), layout)
+    seen = load_view(args.view) if args.view else look(Camera.from_args(args), layout)
     reach = load_reach()
     rows = targets(seen, layout, calibration, table_z)
-    print(f'\nTable at z = {table_z:.3f} m. Checked at the marker and {args.hover * 100:.0f} cm above it.\n')
+    # The gripper never goes lower than the grasp height above the table, and comes in from the approach
+    # height, so check there (as test_reach.py does). The table itself errs too far on the safe side.
+    grasp = load_yaml_file(os.path.join(PKG, 'config', 'grasp.yaml'))
+    low = table_z + min(grasp[shape]['grasp_height'] for shape in ('X', 'O'))
+    high = table_z + grasp['approach_height']
+    print(f'\nTable at z = {table_z:.3f} m. Checked where the gripper works: z {low:.3f} (grasp) and '
+          f'{high:.3f} (approach).\n')
     print(f'{"target":<28} {"x":>7} {"y":>7} {"z":>7}  {"yaw":>5}  result')
     bad = 0
     for name, x, y, z, yaws in rows:
         yaw = choose_yaw(x, y, yaws)
         problems = []
-        if not in_reach(reach, x, y, z):
-            problems.append('cannot point down at it')
-        if not in_reach(reach, x, y, z + args.hover):
-            problems.append('cannot point down above it')
+        if not in_reach(reach, x, y, low):
+            problems.append('cannot reach down to grasp height')
+        if not in_reach(reach, x, y, high):
+            problems.append('cannot reach the approach height above it')
         if yaw is None:
             problems.append('no wrist turn fits')
         bad += bool(problems)
@@ -243,10 +282,18 @@ def calibrate(args, layout):
     3. Optionally you touch the top of an X and of an O, which gives the pieces' heights.
     Saves marker_calibration.yaml (camera link and learned board), and can update calibration.yaml so the
     arm code that reads it today uses the same board.
+
+    When the camera and ROS can't run in one program (camera on Windows, ROS in WSL), run it in two
+    halves: `calibrate --save-view view.yaml` where the camera is, then `calibrate --view view.yaml`
+    where ROS is. Keep the camera and the board still in between.
     """
-    camera = Camera(args.camera)
-    print('Looking at the empty board. Keep the camera and the board still from now on.')
-    seen = look(camera, layout, frames=30)
+    if args.view:
+        seen = load_view(args.view)
+        print(f'Using the board as seen in {args.view}. The camera and board must not have moved since.')
+    else:
+        camera = Camera.from_args(args)
+        print('Looking at the empty board. Keep the camera and the board still from now on.')
+        seen = look(camera, layout, frames=30)
     board = learn_board(seen, layout)
     if board is None:
         found = sum(i in seen for i in layout.square_ids)
@@ -256,6 +303,11 @@ def calibrate(args, layout):
         missing = [i for i in ids if i not in seen]
         if missing:
             print(f'  {name} markers not seen: {missing}')
+    if args.save_view:
+        save_view(args.save_view, seen)
+        print(f'\nSaved what the camera sees to {args.save_view}. Now, where ROS runs (with the arm driver up):')
+        print(f'    python3 tools/check_markers.py calibrate --view {args.save_view}')
+        return 0
     touch = [i for i in layout.corner_ids if i in seen]
     if len(touch) < 4:       # fill up with the outer squares, which are furthest apart
         touch += [i for i in (layout.square_ids[k] for k in (0, 2, 8, 6, 1, 5, 7, 3)) if i in seen][:4 - len(touch)]
@@ -327,6 +379,20 @@ def calibrate(args, layout):
     return 0
 
 
+def save_view(path, seen):
+    """Write the markers the camera saw, so calibrate can finish in another program (--view)."""
+    with open(path, 'w') as f:
+        f.write('# Markers seen by tools/check_markers.py calibrate --save-view: corners in pixels.\n')
+        yaml.safe_dump({'markers': {int(i): m.corners.round(2).tolist() for i, m in seen.items()}}, f)
+
+
+def load_view(path):
+    if not os.path.exists(path):
+        sys.exit(f'No {path}. Make it first, where the camera is: calibrate --save-view {path}')
+    data = load_yaml_file(path)
+    return {int(i): Marker(int(i), np.array(c, np.float64)) for i, c in data['markers'].items()}
+
+
 def _ask_position(prompt, arm):
     """[x, y, z] read from the arm on Enter, typed as 'x y z', or 's' / 'd' for skip / done."""
     while True:
@@ -374,7 +440,7 @@ def move(args, layout):
     if args.hover < MIN_HOVER:
         sys.exit(f'--hover must be at least {MIN_HOVER} m, so the gripper never comes down onto the board.')
     calibration, table_z = load_calibration(args.calibration)
-    seen = look(Camera(args.camera), layout)
+    seen = load_view(args.view) if args.view else look(Camera.from_args(args, photo_allowed=False), layout)
     reach = load_reach()
     rows = targets(seen, layout, calibration, table_z)
     arm = connect_arm()
@@ -426,8 +492,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('step', choices=['camera', 'calibrate', 'reach', 'move'])
     parser.add_argument('--camera', default='0', help='device number or stream URL (default 0)')
+    parser.add_argument('--width', type=int, default=1280, help='camera picture width (default 1280)')
+    parser.add_argument('--height', type=int, default=720, help='camera picture height (default 720)')
+    parser.add_argument('--focus', type=int, default=15, help='fixed focus, or -1 for autofocus (default 15)')
     parser.add_argument('--image', help='a photo instead of the camera (camera and reach only)')
     parser.add_argument('--calibration', default=DEFAULT_CALIBRATION, help='where the calibration is kept')
+    parser.add_argument('--save-view', help='calibrate: only look, and save what the camera sees to this file')
+    parser.add_argument('--view', help='calibrate, reach, move: use a file from --save-view instead of the camera')
     parser.add_argument('--hover', type=float, default=0.10, help='metres above a marker (default 0.10)')
     parser.add_argument('--no-window', action='store_true', help='no live view; print the report only')
     parser.add_argument('--seconds', type=float, help='how long the camera step watches (default: until q)')
