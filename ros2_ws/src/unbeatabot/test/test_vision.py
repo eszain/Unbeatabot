@@ -199,3 +199,13 @@ def test_a_hand_over_the_board_says_nothing():
     watcher = _game()
     assert _show(watcher, _scene(_flat({5: 'X'}), seed=1, hand=True), 10.0) == ([], [])
     assert watcher.board == ' ' * 9
+
+
+def test_the_board_is_found_with_bold_grid_lines_to_its_edges():
+    flat = np.full((450, 450, 3), 245, np.uint8)
+    for k in (150, 300):                        # black marker lines, as drawn on the lab board
+        cv2.line(flat, (k, 0), (k, 450), (20, 20, 20), 8)
+        cv2.line(flat, (0, k), (450, k), (20, 20, 20), 8)
+    corners = find_board(_scene(flat))
+    assert corners is not None
+    assert np.abs(corners - np.float32([[230, 110], [590, 150], [620, 500], [180, 540]])).max() < 6

@@ -39,6 +39,8 @@ def find_board(frame):
     hsv = cv2.cvtColor(cv2.GaussianBlur(frame, (5, 5), 0), cv2.COLOR_BGR2HSV).astype(np.int16)
     white = np.clip(hsv[..., 2] - 2 * hsv[..., 1], 0, 255).astype(np.uint8)
     _, light = cv2.threshold(white, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    c = max(3, frame.shape[1] // 100) | 1       # wider than a pen line: grid lines to the edges split the sheet in 9
+    light = cv2.morphologyEx(light, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (c, c)))
     k = max(3, frame.shape[1] // 40) | 1        # wider than a strip of tape, much smaller than the sheet
     light = cv2.morphologyEx(light, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
     contours, _ = cv2.findContours(light, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
