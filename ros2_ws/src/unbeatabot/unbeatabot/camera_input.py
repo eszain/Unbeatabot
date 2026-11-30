@@ -6,6 +6,13 @@ The same message keyboard_input sends, so the game manager does not change. `cam
 number (0 for /dev/video0 on the lab computers) or a stream URL, so a phone's IP camera works too.
 `still` is how many seconds the board must be motionless before a move counts.
 
+It also publishes the whole board on /board_state (std_msgs/msg/String, 9 characters: 'X', 'O' or
+' ' for squares 1 to 9) each time the settled board changes, so the game manager can check the
+robot's placements. The topic is latched, so a node that starts later still gets the last board.
+When a change is not a legal move (two or more new pieces, a piece that disappeared or changed
+shape, a new piece on an occupied square) nothing is published on /player_move and one line in
+the log says why.
+
 Start it with the board empty and in view: the board is found on the first frame and kept.
 The focus is fixed (`focus`, default 15, sharp for the LifeCam Studio on its tripod over the lab
 board). Its autofocus hunts on the plain white board and drifts out of focus, so -1, which keeps
@@ -37,7 +44,8 @@ def open_camera(source, focus=-1):
 def main(args=None):
     import rclpy
     from rclpy.executors import ExternalShutdownException
-    from std_msgs.msg import Int8
+    from rclpy.qos import DurabilityPolicy, QoSProfile
+    from std_msgs.msg import Int8, String
 
     from unbeatabot.vision import MoveWatcher
 
@@ -53,8 +61,10 @@ def main(args=None):
         rclpy.shutdown()
         return
     publisher = node.create_publisher(Int8, 'player_move', 10)
+    board_publisher = node.create_publisher(String, 'board_state', QoSProfile(
+        depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
     watcher = MoveWatcher(player, still)
-    state = {'warned': False}
+    state = {'warned': False, 'board': None}
 
     def tick():
         ok, frame = camera.read()
@@ -68,6 +78,12 @@ def main(args=None):
         square = watcher.update(frame, time.monotonic())
         if not found and watcher.corners is not None:
             node.get_logger().info('Found the board at ' + ', '.join(f'({x:.0f}, {y:.0f})' for x, y in watcher.corners))
+        if watcher.message:                         # a change that is not a legal move, or a new game
+            node.get_logger().warning(watcher.message)
+        if watcher.board is not None and watcher.board != state['board']:
+            state['board'] = watcher.board
+            board_publisher.publish(String(data=watcher.board))
+            node.get_logger().info(f'Board: [{watcher.board}]')
         if square is not None:
             node.get_logger().info(f'Saw {player} on square {square}.')
             publisher.publish(Int8(data=square))
