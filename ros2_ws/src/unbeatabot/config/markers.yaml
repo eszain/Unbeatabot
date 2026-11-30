@@ -2,7 +2,7 @@
 # IDs are from OpenCV's DICT_4X4_50. Sizes are the black square, edge to edge, as printed.
 # square_size and token heights measured on the real board (2026-11-27). PLACEHOLDER: grip_offset.
 dictionary: DICT_4X4_50
-square_size: 0.11             # metres, measured on the real board
+square_size: 0.1117           # metres, measured on the real board
 corner_offset: 0.035          # metres from the grid's outer corner to a corner marker's centre, along each edge
 corner_ids: [0, 1, 2, 3]      # next to square 1, square 3, square 9, square 7
 square_ids: [10, 11, 12, 13, 14, 15, 16, 17, 18]   # centred in squares 1 to 9

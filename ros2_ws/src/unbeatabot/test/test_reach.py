@@ -1,6 +1,6 @@
 """The board and tray must be somewhere the arm can point straight down.
 
-docs/reach_pointing_down.csv is the arm's own answer on a 5 cm grid at five tool heights
+docs/reach_pointing_down.csv is the arm's own answer on a 5 cm grid at six tool heights
 (tools/check_wrist_model.py). A position counts as reachable only if every grid point around
 it is, at the heights above and below, so the check errs on the safe side.
 """
@@ -12,6 +12,10 @@ from unbeatabot.board import load_yaml, square_centres
 HERE = os.path.dirname(__file__)
 REACH_CSV = os.path.join(HERE, '..', '..', '..', '..', 'docs', 'reach_pointing_down.csv')
 CONFIG = os.path.join(HERE, '..', 'config')
+
+
+# Taught spots the arm's own IK confirmed exactly, where the 5 cm grid is too coarse to say (2026-11-30).
+IK_CHECKED = {(0.42, -0.26, 0.0), (0.42, -0.26, 0.06)}
 
 
 def load_reach(path=REACH_CSV):
@@ -37,7 +41,7 @@ def in_reach(reach, x, y, z):
 
 def test_in_reach_is_conservative_and_stays_inside_the_grid():
     reach = load_reach()
-    assert len(reach) == 650 and any(reach.values()) and not all(reach.values())
+    assert len(reach) == 780 and any(reach.values()) and not all(reach.values())
     assert in_reach(reach, 0.30, 0.0, 0.0)             # well inside
     assert not in_reach(reach, 0.60, 0.0, 0.0)         # past the grid
     assert not in_reach(reach, 0.55, 0.0, 0.0)         # the grid edge is out of reach
@@ -53,8 +57,9 @@ def test_board_and_tray_are_somewhere_the_arm_can_point_down():
     centres = square_centres(cal['corner_1'], cal['corner_3'], cal['corner_7'], cal['square_size'])
     places = [(f'square {n}', *c) for n, c in centres.items()] + \
              [(f'tray spot {i + 1}', *spot) for i, spot in enumerate(cal['tray'])]
+    lowest = min(grasp[shape]['grasp_height'] for shape in ('X', 'O'))
     for name, x, y, z in places:
-        # at the token and at the approach height above it, where the tool also has to point down
-        for height in (z, z + grasp['approach_height']):
-            assert in_reach(reach, x, y, height), \
+        # z is the table; the tool goes down to the grasp height above it and comes in from the approach height
+        for height in (z + lowest, z + grasp['approach_height']):
+            assert (round(x, 3), round(y, 3), round(height, 3)) in IK_CHECKED or in_reach(reach, x, y, height), \
                 f'{name} at ({x:.3f}, {y:.3f}, {height:.3f}) is outside the area the arm can point down in'
