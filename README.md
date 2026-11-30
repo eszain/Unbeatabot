@@ -23,6 +23,8 @@ tools/arm_cli.py                 drive the real arm by hand, one guarded command
 tools/snap.py                    one camera frame, plus a copy with the squares numbered
 tools/record_moves.py            save a frame each time the board settles (real test photos)
 docs/arm_tests.md                everything measured on the arm so far
+docs/first_game_ubuntu.md        first run on one Ubuntu machine: set up, calibrate, run
+docs/first_game_windows.md       the same on a Windows laptop with ROS in WSL
 ```
 
 ## Current state (branch `feature/lab-bringup`, 2026-11-27)
@@ -35,7 +37,7 @@ docs/arm_tests.md                everything measured on the arm so far
 - **Camera:** Microsoft LifeCam Studio on a tripod, facing the arm across the board.
   - **Square numbering:** square 1 is the top-left square in the camera picture, next to the arm on the O side. The numbering follows the camera, so if the camera moves, check it again with `tools/snap.py`.
   - **Settings:** manual focus 15 with autofocus off, because autofocus hunts on the plain white sheet. Compressed (MJPG) 1280x720, because uncompressed video comes out black on the laptop's USB.
-  - **Device number:** on the Windows laptop it is device 1 (0 is the built-in webcam). Plug it straight into the laptop. After being moved it once stopped opening until it was replugged.
+  - **Device number:** on the Windows laptop it is device 1 (0 is the built-in webcam). On Ubuntu, find it with `v4l2-ctl --list-devices` (the LifeCam's `/dev/videoN`). Plug it straight into the machine. After being moved it once stopped opening until it was replugged.
 - **Tokens:** black foam, thick and soft. The X is a cross and the O a disc. In the photos they lean into the next square because they are tall, and `vision.py` allows for that. Right now the O's sit on the arm's -y side of the board and the X's on its +y side.
 
 ### Arm facts measured (base frame, metres)
@@ -91,6 +93,7 @@ python3 tools/arm_cli.py grip 0.0                               # let go, then l
 | camera input | game manager, game view | topic `/board_state`, `std_msgs/msg/String`, 9 characters, each `X`, `O` or a space (as in `game.py`), sent each time the board settles |
 | marker input (with a marker calibration) | game manager | topic `/spare_pieces`, `std_msgs/msg/String`, JSON list of `{id, shape, x, y, z, angle}`: the pieces standing off the board, in the arm's frame. While it is up, the robot picks from these instead of the tray (`docs/markers.md`) |
 | game view, terminal | game manager | topic `/new_game`, `std_msgs/msg/Empty`: start another game once the board is cleared |
+| game view, terminal | game manager | topic `/first_player`, `std_msgs/msg/String`, `player` or `robot`: who moves first, answered before every game (state `CHOOSE_FIRST`). `first:=player` or `first:=robot` at launch skips the question |
 
 Both input nodes publish the same message, so the game manager never knows which one is running.
 
@@ -99,10 +102,10 @@ Both input nodes publish the same message, so the game manager never knows which
 ```json
 {"board": "X O  X   ", "player": "X", "robot": "O", "state": "PLAYER_TURN",
  "robot_target": 5, "message": "Your turn (X): place your token, then enter its square.",
- "result": null, "score": {"player": 0, "robot": 0, "draw": 0}}
+ "result": null, "score": {"player": 0, "robot": 0, "draw": 0}, "first": "player"}
 ```
 
-`state` is a `State` name from `game_manager.py`. `robot_target` is the square the robot is playing, or null. `result` is null until the game ends, then `"player"`, `"robot"` or `"draw"`. `message` is the line the game manager last logged for the player.
+`state` is a `State` name from `game_manager.py`. `robot_target` is the square the robot is playing, or null. `result` is null until the game ends, then `"player"`, `"robot"` or `"draw"`. `message` is the line the game manager last logged for the player. `first` is `"player"` or `"robot"` once chosen, else null.
 
 Squares are numbered row by row: 1 2 3 is the first row and 1 4 7 is the first column. Calibration uses the outer corners next to squares 1, 3 and 7, so put a number in each square on the real board and keep that layout for the camera too.
 

@@ -7,7 +7,7 @@ from unbeatabot.game import EMPTY, legal_moves, winner
 from unbeatabot.game_manager import CameraBoard, GameManager, State, show
 from unbeatabot.keyboard_input import parse_square, read_moves
 
-README_KEYS = {'board', 'player', 'robot', 'state', 'robot_target', 'message', 'result', 'score'}
+README_KEYS = {'board', 'player', 'robot', 'state', 'robot_target', 'message', 'result', 'score', 'first'}
 
 
 class FakeArm:
@@ -273,7 +273,7 @@ def test_snapshots_have_the_readme_keys_and_follow_a_turn():
     assert states[-1] == {
         'board': EMPTY * 9, 'player': 'X', 'robot': 'O', 'state': 'PLAYER_TURN', 'robot_target': None,
         'message': 'Your turn (X): place your token, then enter its square.', 'result': None,
-        'score': {'player': 0, 'robot': 0, 'draw': 0}}
+        'score': {'player': 0, 'robot': 0, 'draw': 0}, 'first': 'player'}
     del states[:]
     game.player_move(1)
     assert all(set(s) == README_KEYS for s in states)

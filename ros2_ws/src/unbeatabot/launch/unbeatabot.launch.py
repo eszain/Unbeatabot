@@ -5,6 +5,11 @@
     ros2 launch unbeatabot unbeatabot.launch.py input:=markers           # the camera reads the markers
     ros2 launch unbeatabot unbeatabot.launch.py input:=camera camera:=1  # no markers: judged by shape
     ros2 launch unbeatabot unbeatabot.launch.py view:=true               # also open the game screen
+    ros2 launch unbeatabot unbeatabot.launch.py first:=robot             # the robot always starts
+
+Before each game the game screen asks who goes first (first:=ask, the default). Without the
+screen, answer with: ros2 topic pub --once /first_player std_msgs/msg/String "{data: player}"
+or set first:=player or first:=robot.
 
 With input:=keyboard (the default), enter your moves from a second terminal, because the
 keyboard node reads stdin:
@@ -27,6 +32,7 @@ def generate_launch_description():
     fake = LaunchConfiguration('fake')
     player = ParameterValue(LaunchConfiguration('player'), value_type=str)
     camera = ParameterValue(LaunchConfiguration('camera'), value_type=str)
+    first = ParameterValue(LaunchConfiguration('first'), value_type=str)
     use_camera = PythonExpression(["'", LaunchConfiguration('input'), "' == 'camera'"])
     use_markers = PythonExpression(["'", LaunchConfiguration('input'), "' == 'markers'"])
     return LaunchDescription([
@@ -34,6 +40,8 @@ def generate_launch_description():
                               description='true runs fake_arm, false connects to the real arm'),
         DeclareLaunchArgument('player', default_value='X', choices=['X', 'O'],
                               description="the person's shape; X moves first"),
+        DeclareLaunchArgument('first', default_value='ask', choices=['ask', 'player', 'robot'],
+                              description='who moves first: ask before every game, or always player or robot'),
         DeclareLaunchArgument('ip', default_value='192.168.1.10',
                               description='address of the real arm (fake:=false)'),
         DeclareLaunchArgument('input', default_value='keyboard', choices=['keyboard', 'camera', 'markers'],
@@ -51,7 +59,7 @@ def generate_launch_description():
                  '--ip', LaunchConfiguration('ip')],
             output='screen', condition=UnlessCondition(fake)),
         Node(package='unbeatabot', executable='game_manager', output='screen',
-             parameters=[{'player': player}]),
+             parameters=[{'player': player, 'first': first}]),
         Node(package='unbeatabot', executable='camera_input', output='screen',
              parameters=[{'player': player, 'camera': camera}], condition=IfCondition(use_camera)),
         Node(package='unbeatabot', executable='marker_input', output='screen',

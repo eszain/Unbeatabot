@@ -14,7 +14,7 @@ from unbeatabot.game import EMPTY, legal_moves, winner  # noqa: E402
 from unbeatabot.game_manager import State, _spin, create_node  # noqa: E402
 
 CONFIG = os.path.join(os.path.dirname(__file__), '..', 'config')
-README_KEYS = {'board', 'player', 'robot', 'state', 'robot_target', 'message', 'result', 'score'}
+README_KEYS = {'board', 'player', 'robot', 'state', 'robot_target', 'message', 'result', 'score', 'first'}
 
 
 def wait_until(condition, timeout=20.0):

@@ -7,6 +7,7 @@ It draws /game_state (the game manager's JSON, see README) in a window: the boar
 number in each empty square, the square the robot is playing, whose turn it is, the last
 message, the result and the score. Help states are shown in red with what to do.
 
+    You first / Robot first before each game: who moves first (/first_player); keys 1 and 2
     click an empty square   during your turn: plays it (/player_move, as keyboard_input does)
     N                       after a game: start the next one (/new_game)
     R                       when the robot asks for help: carry on once it is done (/resume)
@@ -34,6 +35,8 @@ WRONG = (190, 190, 250)     # a square where the camera and the game disagree
 GOOD = (40, 140, 40)
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 HELP_STATES = ('PICK_HELP', 'PLACE_HELP', 'BOARD_HELP')
+BUTTON = (225, 235, 225)
+FIRST_KEYS = {ord('1'): 'player', ord('2'): 'robot'}
 RESULTS = {'player': 'You win!', 'robot': 'The robot wins.', 'draw': "It's a draw."}
 
 
@@ -120,6 +123,8 @@ def headline(state):
     if not state:
         return 'Waiting for the game manager...', INK
     name, player = state.get('state'), state.get('player', 'X')
+    if name == 'CHOOSE_FIRST':
+        return 'Who goes first? Click a button (or press 1 or 2).', INK
     if name == 'GAME_OVER':
         return f'{RESULTS.get(state.get("result"), "Game over.")} Press N to play again.', GOOD
     if name in HELP_STATES:
@@ -131,6 +136,28 @@ def headline(state):
         where = f' on square {target}' if target else ''
         return f'The robot ({state.get("robot", "O")}) is playing{where}. Keep clear.', INK
     return 'Getting ready...', INK
+
+
+def first_buttons(size):
+    """{'player' | 'robot': (x0, y0, x1, y1)}: the two who-goes-first buttons over the board."""
+    left, top, cell = _grid(size)
+    gap = cell // 6
+    width = (3 * cell - gap) // 2
+    y0, y1 = top + cell, top + 2 * cell
+    return {'player': (left, y0, left + width, y1),
+            'robot': (left + width + gap, y0, left + 3 * cell, y1)}
+
+
+def _draw_first_buttons(img, state, size):
+    labels = {'player': f'You first ({state.get("player", "X")})',
+              'robot': f'Robot first ({state.get("robot", "O")})'}
+    thick = max(1, size // 300)
+    for number, (who, (x0, y0, x1, y1)) in enumerate(first_buttons(size).items(), 1):
+        cv2.rectangle(img, (x0, y0), (x1, y1), BUTTON, -1)
+        cv2.rectangle(img, (x0, y0), (x1, y1), INK, thick + 1)
+        cx = (x0 + x1) // 2
+        _centred(img, labels[who], cx, (y0 + y1) // 2 - int(size * 0.02), size / 1100, INK, thick + 1)
+        _centred(img, f'key {number}', cx, (y0 + y1) // 2 + int(size * 0.045), size / 1500, INK, thick)
 
 
 def render(state, size=600, camera=None):
@@ -147,6 +174,8 @@ def render(state, size=600, camera=None):
     target = state.get('robot_target') if state and name in ('ROBOT_TURN', 'PICK_HELP', 'PLACE_HELP') else None
     wrong = disagreements(board, camera)
     _draw_board(img, board, left, top, cell, numbers=name == 'PLAYER_TURN' or not state, target=target)
+    if name == 'CHOOSE_FIRST':
+        _draw_first_buttons(img, state, size)
 
     scale = size / 900
     thick = max(1, size // 300)
@@ -183,7 +212,13 @@ def render(state, size=600, camera=None):
 
 
 def click_action(state, x, y, size=600):
-    """('player_move', square) for a click on a free square during the player's turn, else None."""
+    """('first_player', 'player' | 'robot') for a who-goes-first button, ('player_move', square)
+    for a click on a free square during the player's turn, else None."""
+    if state and state.get('state') == 'CHOOSE_FIRST':
+        for who, (x0, y0, x1, y1) in first_buttons(size).items():
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return ('first_player', who)
+        return None
     if not state or state.get('state') != 'PLAYER_TURN':
         return None
     square = square_at(x, y, size)
@@ -194,10 +229,13 @@ def click_action(state, x, y, size=600):
 
 
 def key_action(state, key):
-    """'new_game' for N after a game, 'resume' for R during a help state, 'quit' for Q or Esc, else None."""
+    """'new_game' for N after a game, 'resume' for R during a help state, ('first_player', who) for
+    1 or 2 while choosing who goes first, 'quit' for Q or Esc, else None."""
     name = (state or {}).get('state')
     if key in (ord('q'), ord('Q'), 27):
         return 'quit'
+    if key in FIRST_KEYS and name == 'CHOOSE_FIRST':
+        return ('first_player', FIRST_KEYS[key])
     if key in (ord('n'), ord('N')) and name == 'GAME_OVER':
         return 'new_game'
     if key in (ord('r'), ord('R')) and name in HELP_STATES:
@@ -232,6 +270,11 @@ def main(args=None):
     moves = node.create_publisher(Int8, 'player_move', 10)
     new_games = node.create_publisher(Empty, 'new_game', 10)
     resumes = node.create_publisher(Empty, 'resume', 10)
+    firsts = node.create_publisher(String, 'first_player', 10)
+
+    def choose_first(who):
+        firsts.publish(String(data=who))
+        node.get_logger().info(f'{"You go" if who == "player" else "The robot goes"} first.')
 
     window = 'Unbeatabot'
     cv2.namedWindow(window)
@@ -239,7 +282,9 @@ def main(args=None):
     def on_mouse(event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN:
             action = click_action(view['game'], x, y, size)
-            if action:
+            if action and action[0] == 'first_player':
+                choose_first(action[1])
+            elif action:
                 moves.publish(Int8(data=action[1]))
                 node.get_logger().info(f'Played square {action[1]}.')
 
@@ -251,7 +296,9 @@ def main(args=None):
             action = key_action(view['game'], cv2.waitKey(20) & 0xFF)
             if action == 'quit' or cv2.getWindowProperty(window, cv2.WND_PROP_VISIBLE) < 1:
                 break
-            if action == 'new_game':
+            if isinstance(action, tuple) and action[0] == 'first_player':
+                choose_first(action[1])
+            elif action == 'new_game':
                 new_games.publish(Empty())
             elif action == 'resume':
                 resumes.publish(Empty())
