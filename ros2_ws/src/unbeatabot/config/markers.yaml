@@ -1,0 +1,18 @@
+# ArUco marker layout for the board, the squares and the tokens (see docs/markers.md).
+# IDs are from OpenCV's DICT_4X4_50. Sizes are the black square, edge to edge, as printed.
+# square_size and token heights measured on the real board (2026-11-27). PLACEHOLDER: grip_offset.
+dictionary: DICT_4X4_50
+square_size: 0.11             # metres, measured on the real board
+corner_offset: 0.035          # metres from the grid's outer corner to a corner marker's centre, along each edge
+corner_ids: [0, 1, 2, 3]      # next to square 1, square 3, square 9, square 7
+square_ids: [10, 11, 12, 13, 14, 15, 16, 17, 18]   # centred in squares 1 to 9
+x_ids: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29]    # one per X token, on the middle of the plus
+o_ids: [30, 31, 32, 33, 34, 35, 36, 37, 38, 39]    # one per O token, on its top
+x_height: 0.03                # metres from the table to the top of an X, where its marker is
+o_height: 0.03                # metres from the table to the top of an O
+grip_offset: 0.0              # degrees added to an X marker's direction to get the tool yaw that grips it
+print_mm:                     # printed sizes, used by tools/make_markers.py
+  corner: 30
+  square: 30                  # hidden by an O (70 mm across) and broken up by an X's plus
+  x_token: 15                 # 20 mm with its margin: fits the 21 mm middle of the X's plus
+  o_token: 30                 # 40 mm with its margin, on the O's 70 mm top
