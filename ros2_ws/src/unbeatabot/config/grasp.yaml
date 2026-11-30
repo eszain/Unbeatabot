@@ -1,14 +1,20 @@
 # Grasp settings, tuned on the real arm. Metres and degrees (Kortex tool pose).
-# PLACEHOLDER VALUES until the gripper and tokens are measured.
+# X values and the gripper values were measured on 2026-11-27 (one X picked and placed, README
+# "Current state"). The O has not been tried yet, so its values are still guesses.
 approach_height: 0.08       # come straight down from this far above a token or square
 travel_height: 0.15         # carry height between the tray and the board
 tool_orientation: [180.0, 0.0]   # theta_x, theta_y for a gripper pointing straight down
-gripper_open: 0.3           # /set_gripper value before grasping (0 open, 1 closed)
-gripper_closed: 0.9         # /set_gripper value to squeeze a token; keep the force low for foam
-missed_grasp: 0.85          # /get_gripper above this after closing means the fingers met: no token
+board_angles: [40.0, 130.0, -140.0, -50.0]   # 45 deg diagonal on the board so open jaws clear adjacent squares
+off_board_angles: [85.0, -95.0]              # perpendicular to the board edge so open jaws clear neighbors in the row
+gripper_open: 0.0           # /set_gripper value before grasping (0 open, 1 closed); reads 0.004 when open
+gripper_closed: 1.0         # /set_gripper value to squeeze a token; the foam stops the fingers (an X at 0.90)
+missed_grasp: 0.95          # /get_gripper above this after closing means the fingers met: no token (empty reads 0.997)
 X:
-  grasp_height: 0.015       # tool z above the token's base when the fingers close
-  wrist_angles: [45.0, 135.0, -135.0, -45.0]   # theta_z options; the X repeats every 90 degrees
+  grasp_height: 0.002       # tool z above the token's base (table_z -0.002 -> grasp_z 0.000)
+  # theta_z options. At yaw 175 the fingers close along the arm's x, so these close them across the
+  # flat ends of a cross lying square to the arm. 45 degrees off (into the notches) closed on nothing.
+  wrist_angles: [175.0, -95.0, -5.0, 85.0]
 O:
-  grasp_height: 0.015
-  wrist_angles: [90.0]      # the O is round, so any angle works
+  grasp_height: 0.002       # verified on real arm 2026-11-30 (table_z -0.002 -> grasp_z 0.000, grip 0.82)
+  # Round, but the fingers must close across the tray row (along y), or opening them hits the next token.
+  wrist_angles: [85.0, -95.0]

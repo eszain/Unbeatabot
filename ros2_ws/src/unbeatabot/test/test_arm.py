@@ -68,3 +68,14 @@ def test_a_move_the_arm_ignores_is_reported_not_assumed(rig):
     arm.park()
     arm.squares[5] = (1.5, 0.0, 0.0)                    # far out of reach: the fake does nothing, says True
     assert not arm.place('X', 5)
+
+
+def test_pick_at_turns_the_wrist_to_the_x_it_sees(rig):
+    arm, fake = rig
+    arm.park()
+    x, y, z = arm.tray[0]
+    assert arm.pick_at('X', x, y, z, 20.0)
+    turned = [(a + 20.0 + 180.0) % 360.0 - 180.0 for a in arm.grasp['X']['wrist_angles']]
+    assert fake.pose[5] in turned
+    assert fake.pose[:2] == pytest.approx([x, y], abs=1e-6)
+    assert arm.can_pick_at('X', x, y, 20.0)
