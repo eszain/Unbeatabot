@@ -140,6 +140,7 @@ class GameManager:
         self.board = EMPTY * 9      # only holds moves that are really on the board
         self.state = State.SETUP
         self.spot = 0               # next unused tray spot (0-based)
+        self.robot_tokens = {}      # {board square: source tray spot} for end-of-game cleanup
         self.target = None          # square the robot is playing
         self.result = None          # 'player', 'robot' or 'draw' once the game is over
         self._unseen = False        # PLACE_HELP was asked because the camera saw no token
@@ -290,6 +291,7 @@ class GameManager:
     def _finish_robot_move(self, parked=False):
         """The robot's token is on the target square: record it, get out of the way, check the game."""
         self._record(self.target, self.robot)
+        self.robot_tokens[self.target] = self.spot
         self.spot += 1
         if not parked:
             self.arm.park()
@@ -313,6 +315,14 @@ class GameManager:
             return False
         self.result = 'draw' if win is None else 'player' if win == self.player else 'robot'
         self.score[self.result] += 1
+        if self.robot_tokens:
+            failed = []
+            for square, spot in sorted(self.robot_tokens.items()):
+                if not self.arm.return_to_tray(self.robot, square, spot):
+                    failed.append(square)
+            if failed:
+                self.log.warning(f'Could not return robot tokens from squares {failed} to the tray.')
+            self.arm.park()
         outcome = {'draw': 'a draw', 'player': 'you win', 'robot': 'the robot wins'}[self.result]
         self._tell(f'Game over: {outcome}. Clear the board and refill the tray with {self.robot} tokens, '
                    'then send /new_game.', State.GAME_OVER, command=NEW_GAME_COMMAND)

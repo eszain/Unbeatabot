@@ -143,6 +143,19 @@ class Arm:
         """Lower the held `shape` token onto `square` (1-9), open, and lift clear. Return True on success."""
         return self._down_and_up(shape, self.squares[square], lambda: self._set_gripper(self.grasp['gripper_open']) is not None)
 
+    def return_to_tray(self, shape, square, spot):
+        """Return a robot token from a board square to the tray spot it came from."""
+        def grab():
+            held = self._set_gripper(self.grasp['gripper_closed']) <= self.grasp['missed_grasp']
+            if not held:
+                self._set_gripper(self.grasp['gripper_open'])
+            return held
+
+        if not self._down_and_up(shape, self.squares[square], grab):
+            return False
+        return self._down_and_up(shape, self.tray[spot],
+                                 lambda: self._set_gripper(self.grasp['gripper_open']) is not None)
+
     def park(self):
         """Move clear of the board so the player can reach over it."""
         self._home()

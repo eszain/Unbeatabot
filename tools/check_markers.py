@@ -40,6 +40,10 @@ REACH_CSV = os.path.join(ROOT, 'docs', 'reach_pointing_down.csv')
 GOOD = 0.9                  # a marker read in at least this share of frames counts as reliable
 ANY_YAW = [0.0, 90.0, 180.0, -90.0]
 MIN_HOVER = 0.05            # metres: move never goes lower than this above a marker
+# Square markers are 40 mm across.  A 5 mm residual keeps a touched centre within
+# one eighth of that width, while still allowing normal fingertip/jog uncertainty.
+MAX_TOUCH_RESIDUAL_MM = 5.0
+MIN_CALIBRATION_TOUCHES = 5
 
 
 # ---------------------------------------------------------------- camera
@@ -310,9 +314,12 @@ def calibrate(args, layout):
         print(f'\nSaved what the camera sees to {args.save_view}. Now, where ROS runs (with the arm driver up):')
         print(f'    python3 tools/check_markers.py calibrate --view {args.save_view}')
         return 0
-    touch = [i for i in layout.corner_ids if i in seen]
-    if len(touch) < 4:       # fill up with the outer squares, which are furthest apart
-        touch += [i for i in (layout.square_ids[k] for k in (0, 2, 8, 6, 1, 5, 7, 3)) if i in seen][:4 - len(touch)]
+    # Square centres are defined by the learned grid, unlike corner markers whose
+    # paper-edge offset varies.  Touch the four widest-spaced squares plus the
+    # centre: the fifth point makes the fit independently checkable.
+    touch = [i for i in (layout.square_ids[k] for k in (0, 2, 8, 6, 4)) if i in seen]
+    if len(touch) < MIN_CALIBRATION_TOUCHES:
+        sys.exit(f'Only {len(touch)} calibration square markers are in view; need {MIN_CALIBRATION_TOUCHES}.')
 
     arm = connect_arm()
     print('\nFor each marker: jog the gripper (Kinova Web App or gamepad), pointing straight down, until the')
@@ -321,7 +328,7 @@ def calibrate(args, layout):
     pairs, heights = [], {}
     try:
         for marker_id in touch + [i for i in layout.corner_ids + layout.square_ids if i in seen and i not in touch]:
-            optional = len(pairs) >= 4
+            optional = len(pairs) >= MIN_CALIBRATION_TOUCHES
             prompt = f'Marker {marker_id} ({role(layout, marker_id)})' + (' [extra, d to finish]' if optional else '')
             xyz = _ask_position(prompt + ': ', arm)
             if xyz == 'd' and optional:
@@ -337,8 +344,8 @@ def calibrate(args, layout):
                     heights[shape] = xyz[2]
     finally:
         _shutdown()
-    if len(pairs) < 4:
-        sys.exit(f'Only {len(pairs)} markers recorded; at least 4 are needed. Nothing saved.')
+    if len(pairs) < MIN_CALIBRATION_TOUCHES:
+        sys.exit(f'Only {len(pairs)} markers recorded; need {MIN_CALIBRATION_TOUCHES}. Nothing saved.')
 
     table = [xyz[2] for _, xyz in pairs]
     table_z = sum(table) / len(table)
@@ -352,9 +359,9 @@ def calibrate(args, layout):
     print(f'\nThe board: squares {size * 100:.1f} cm (edges from {min(edges) * 100:.1f} to {max(edges) * 100:.1f} cm).')
     print(f'The table is at z = {table_z:.3f} m; the touches differ by up to {1000 * (max(table) - min(table)):.0f} mm'
           ' in height (more than 10 mm: the table is tilted or a touch was off).')
-    if len(pairs) > 4:      # with spare points, see how well each fits the others
-        worst = max(math.dist(calibration.to_arm(pixel, table_z)[:2], xyz[:2]) for pixel, xyz in pairs)
-        print(f'The worst touched point is {worst * 1000:.1f} mm from where the camera puts it.')
+    worst = max(math.dist(calibration.to_arm(pixel, table_z)[:2], xyz[:2]) for pixel, xyz in pairs)
+    print(f'The worst touched point is {worst * 1000:.1f} mm from where the camera puts it '
+          f'(limit: {MAX_TOUCH_RESIDUAL_MM:.0f} mm).')
     off = {i: d * size * 1000 for i, d in board.off_centre.items()}
     worst_square = max(off, key=off.get)
     print(f'Square markers are up to {off[worst_square]:.0f} mm from the middle of their squares '
@@ -369,6 +376,9 @@ def calibrate(args, layout):
     for shape, z in heights.items():
         learned[f'{shape.lower()}_height'] = round(z - table_z, 4)
         print(f'  {shape} pieces are {(z - table_z) * 100:.1f} cm tall')
+
+    if worst * 1000 > MAX_TOUCH_RESIDUAL_MM:
+        print(f'WARNING: touch residual exceeds the {MAX_TOUCH_RESIDUAL_MM:.0f} mm marker-centre bound; saving as requested.')
 
     data = calibration.to_dict()
     data['board'] = learned

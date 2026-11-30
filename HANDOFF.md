@@ -1,5 +1,38 @@
 # Handoff: Unbeatabot lab bring-up (2026-11-30)
 
+## Latest session addendum (2026-11-30, hand off here)
+
+**Stop here first:** the Kinova ROS driver disappeared while lowering toward the proposed third O tray spot. `/get_tool` reports that the service is not there, so the arm's actual pose is **unknown**. Do not command another move until the owner has checked the physical arm/e-stop and restarted the driver, then run `python3 tools/arm_cli.py read`. The last confirmed high pose was over the proposed third O spot, about `(0.306, -0.249, 0.149)`; an attempted descent to `z=-0.004` did not return.
+
+### What worked on the real arm
+
+- Camera 0 is the LifeCam. The latest numbered board frame is `test/images/real/marker-check-after-camera-move_numbered.jpg`; all four corner markers and all nine square markers detected at 100%.
+- Marker calibration was saved in the WSL workspace at `/root/unbeatabot/ros2_ws/src/unbeatabot/config/marker_calibration.yaml`, then applied to that workspace's `calibration.yaml`. Its residual warning was 8.4 mm; it is usable for the tested centre square but not a high-accuracy calibration.
+- O token test: picked successfully only at the calibrated table plane, `z=-0.004`, with yaw 85. The gripper stopped around `0.855-0.870` when holding; over `0.95` is a miss. It was placed successfully on square 5 at `z=0.016`, then picked back up and returned to its original first tray position `(0.151, -0.240)`.
+- Square 5 placement was owner-confirmed centred. The O is currently not held (it was returned and gripper opened before the later tray-teaching work).
+
+### Reach / game status
+
+- `tools/check_markers.py reach --view .../demo-view.yaml` found squares 7 and 9 cannot reach the configured approach height; do **not** begin a full real game until those positions are physically/IK verified or the layout is corrected.
+- X has not had a successful physical pickup/place test. The proposal says the player chooses X or O and the robot plays the other shape, so both shapes eventually need calibration.
+- Added game-end cleanup in the Windows checkout: robot tokens are tracked by their source tray spot and returned from their board squares to those same spots at game end. `test_game_manager.py` passes (78 passed, 2 skipped). This was copied into the WSL workspace and rebuilt, but remains uncommitted in the Windows checkout.
+
+### Files / code changes in the Windows checkout
+
+- Modified, uncommitted: `ros2_ws/src/unbeatabot/unbeatabot/arm.py`, `unbeatabot/game_manager.py`, `test/test_game_manager.py`, and `tools/check_markers.py`.
+- `tools/check_markers.py` now asks for square markers 1, 3, 9, 7, 5 for camera-to-arm calibration. It prints a 5 mm residual warning but currently **saves anyway** at the owner's request.
+- Earlier commits on `feature/lab-bringup`: `ee93050` (board/headless checker) and `ed56896` (selective saved-view marker-calibration workflow). The marker workflow is also copied/built in `/root/unbeatabot`.
+- A clean isolated checkout of `origin/devyansh/work` is at `C:\Extra\code\courses\4421\Unbeatabot-devyansh`; its instructions are `docs/calibration_steps.md` and its saved camera view is `demo-view.yaml`. Do not merge the entire branch into `feature/lab-bringup`: it diverges and would remove current lab files.
+
+### Resume O tray teaching after the driver is healthy
+
+- Existing WSL tray config is stale: `[0.18,-0.26,-0.02]`, `[0.26,-0.26,-0.02]`, `[0.34,-0.26,-0.02]`, `[0.42,-0.26,-0.02]`.
+- Confirmed adjusted tray spot 2 at table plane: `(0.226, -0.243, -0.004)`.
+- Proposed marker-derived spots before owner adjustment: spot 1 `(0.151,-0.240)`, spot 2 `(0.223,-0.246)`, spot 3 `(0.306,-0.250)`, spot 4 `(0.390,-0.257)`. Teach/record all four at the same table-plane z only after reading the restarted arm.
+- Once all are taught, set O `grasp_height: 0.0` relative to each tray position and keep O wrist yaw 85/-95. Then run a fake game before another real game.
+
+---
+
 For the next agent. The owner (Zain, `eszain`) is physically at the Kinova arm with a hand on the e-stop. Read the README first, then this. Branch: `feature/lab-bringup`. Pull requests go into that branch, not `main`.
 
 **Rules from the owner:** no Co-Authored-By trailers; keep `graphify-out/`, `.claude/`, `.agents/` in `.gitignore`; run `graphify update .` after merges; owner PRs may be merged with `gh pr merge --admin` without asking; confirm before any arm move that is new in kind, and always assume a hand on the e-stop, never go below the heights listed here.

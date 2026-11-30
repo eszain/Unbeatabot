@@ -25,6 +25,10 @@ class FakeArm:
         self.calls.append(('place', shape, square))
         return self.places.pop(0) if self.places else True
 
+    def return_to_tray(self, shape, square, spot):
+        self.calls.append(('return_to_tray', shape, square, spot))
+        return True
+
     def park(self):
         self.calls.append(('park',))
 
@@ -55,8 +59,12 @@ def _check_finished_game(game):
     assert winner(game.board) != game.player, f'the robot lost: {game.board!r}'
     placed = [call for call in game.arm.calls if call[0] == 'place']
     picked = [call for call in game.arm.calls if call[0] == 'pick']
+    returned = [call for call in game.arm.calls if call[0] == 'return_to_tray']
     assert picked == [('pick', game.robot, spot) for spot in range(len(placed))]   # tray used in order
     assert {square for _, _, square in placed} == {i + 1 for i, c in enumerate(game.board) if c == game.robot}
+    assert {(square, spot) for _, _, square, spot in returned} == {
+        (square, spot) for spot, (_, _, square) in enumerate(placed)
+    }
     assert game.arm.calls[-1] == ('park',)
 
 
