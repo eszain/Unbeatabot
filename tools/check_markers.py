@@ -20,11 +20,12 @@ import time
 
 import cv2
 import numpy as np
+import yaml
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 PKG = os.path.join(ROOT, 'ros2_ws', 'src', 'unbeatabot')
 sys.path.insert(0, PKG)
-from unbeatabot.markers import (Calibration, Layout, Marker, detect, grip_yaws,  # noqa: E402
+from unbeatabot.markers import (Calibration, Layout, Marker, detect, grip_yaws, learn_board,  # noqa: E402
                                 read_board, square_targets, token_pose)
 from unbeatabot.wrist import choose_yaw  # noqa: E402
 
@@ -233,48 +234,137 @@ def check_reach(args, layout):
 # ---------------------------------------------------------------- calibrate
 
 def calibrate(args, layout):
-    """Touch board markers with the gripper to tie camera pixels to the arm's base frame."""
+    """Learn the board from its markers and tie the camera to the arm, with nothing measured by hand.
+
+    1. With the board empty, the camera reads the 9 square markers. Each is taken to sit in the middle of
+       its square, so they give the grid; the corner markers' places are read off it.
+    2. You touch 4 or more markers with the gripper. The arm reports where they are in metres, which
+       ties camera pixels to the arm and gives the board's real size.
+    3. Optionally you touch the top of an X and of an O, which gives the pieces' heights.
+    Saves marker_calibration.yaml (camera link and learned board), and can update calibration.yaml so the
+    arm code that reads it today uses the same board.
+    """
     camera = Camera(args.camera)
-    print('Looking at the board. Keep the camera and the board still from now on.')
+    print('Looking at the empty board. Keep the camera and the board still from now on.')
     seen = look(camera, layout, frames=30)
-    ids = [i for i in list(layout.corner_ids) + list(layout.square_ids) if i in seen]
-    if len(ids) < 4:
-        sys.exit(f'Only {len(ids)} board markers in view; at least 4 are needed, best the 4 corners.')
+    board = learn_board(seen, layout)
+    if board is None:
+        found = sum(i in seen for i in layout.square_ids)
+        sys.exit(f'Only {found} of the 9 square markers are in view; at least 6 are needed. '
+                 'Clear the board and check the camera sees all of it.')
+    for name, ids in (('square', layout.square_ids), ('corner', layout.corner_ids)):
+        missing = [i for i in ids if i not in seen]
+        if missing:
+            print(f'  {name} markers not seen: {missing}')
+    touch = [i for i in layout.corner_ids if i in seen]
+    if len(touch) < 4:       # fill up with the outer squares, which are furthest apart
+        touch += [i for i in (layout.square_ids[k] for k in (0, 2, 8, 6, 1, 5, 7, 3)) if i in seen][:4 - len(touch)]
+
     arm = connect_arm()
-    print('\nFor each marker: jog the gripper (Kinova Web App or gamepad) until its tip touches the centre')
-    print('of the marker, then press Enter to record /get_tool. s skips a marker, d finishes,')
-    print('and typing "x y z" (metres) records that position instead of reading the arm.\n')
-    pairs = []
+    print('\nFor each marker: jog the gripper (Kinova Web App or gamepad), pointing straight down, until the')
+    print('closed fingertips touch the centre of the marker, then press Enter to record /get_tool.')
+    print('s skips a marker, d finishes, and typing "x y z" (metres) records that position instead.\n')
+    pairs, heights = [], {}
     try:
-        for marker_id in ids:
-            answer = input(f'Marker {marker_id} ({role(layout, marker_id)}): ').strip().lower()
-            if answer == 's':
-                continue
-            if answer == 'd':
+        for marker_id in touch + [i for i in layout.corner_ids + layout.square_ids if i in seen and i not in touch]:
+            optional = len(pairs) >= 4
+            prompt = f'Marker {marker_id} ({role(layout, marker_id)})' + (' [extra, d to finish]' if optional else '')
+            xyz = _ask_position(prompt + ': ', arm)
+            if xyz == 'd' and optional:
                 break
-            xyz = [float(v) for v in answer.split()] if answer else arm._tool()[:3]
-            if len(xyz) != 3:
-                print('  Type three numbers, x y z, or just press Enter.')
-                continue
-            pairs.append((seen[marker_id].centre, xyz))
-            print(f'  recorded ({xyz[0]:.3f}, {xyz[1]:.3f}, {xyz[2]:.3f})')
+            if isinstance(xyz, list):
+                pairs.append((seen[marker_id].centre, xyz))
+        if len(pairs) >= 4:
+            print('\nPiece heights (s to keep the ones in markers.yaml):')
+            for shape in ('X', 'O'):
+                xyz = _ask_position(f'Fingertips on the middle of the top of an {shape} piece, standing on the table: ',
+                                    arm)
+                if isinstance(xyz, list):
+                    heights[shape] = xyz[2]
     finally:
         _shutdown()
     if len(pairs) < 4:
         sys.exit(f'Only {len(pairs)} markers recorded; at least 4 are needed. Nothing saved.')
 
-    heights = [xyz[2] for _, xyz in pairs]
-    table_z = sum(heights) / len(heights)
+    table = [xyz[2] for _, xyz in pairs]
+    table_z = sum(table) / len(table)
     calibration = Calibration.fit((table_z, [(pixel, xyz[:2]) for pixel, xyz in pairs]))
-    spread = 1000 * (max(heights) - min(heights))
-    print(f'\nTable at z = {table_z:.3f} m; the touched points differ by up to {spread:.0f} mm in height'
-          ' (more than 10 mm: the table is tilted or a touch was off).')
-    if len(pairs) > 4:      # with spare points, see how well each one fits the rest
+    grid_corners = {'corner_1': (0, 0), 'corner_3': (3, 0), 'corner_9': (3, 3), 'corner_7': (0, 3)}
+    grid = {name: calibration.to_arm(board.pixel(u, v), table_z) for name, (u, v) in grid_corners.items()}
+    edges = [math.dist(grid[a][:2], grid[b][:2]) / 3 for a, b in
+             (('corner_1', 'corner_3'), ('corner_3', 'corner_9'), ('corner_9', 'corner_7'), ('corner_7', 'corner_1'))]
+    size = sum(edges) / 4
+
+    print(f'\nThe board: squares {size * 100:.1f} cm (edges from {min(edges) * 100:.1f} to {max(edges) * 100:.1f} cm).')
+    print(f'The table is at z = {table_z:.3f} m; the touches differ by up to {1000 * (max(table) - min(table)):.0f} mm'
+          ' in height (more than 10 mm: the table is tilted or a touch was off).')
+    if len(pairs) > 4:      # with spare points, see how well each fits the others
         worst = max(math.dist(calibration.to_arm(pixel, table_z)[:2], xyz[:2]) for pixel, xyz in pairs)
-        print(f'Worst touched point is {worst * 1000:.1f} mm from where the camera puts it.')
-    calibration.save(args.calibration)
-    print(f'Saved {args.calibration}. Redo this if the camera or the arm moves.')
+        print(f'The worst touched point is {worst * 1000:.1f} mm from where the camera puts it.')
+    off = {i: d * size * 1000 for i, d in board.off_centre.items()}
+    worst_square = max(off, key=off.get)
+    print(f'Square markers are up to {off[worst_square]:.0f} mm from the middle of their squares '
+          f'({role(layout, worst_square)}).' + ('  Over 10 mm: re-stick it.' if off[worst_square] > 10 else ''))
+    for marker_id in layout.corner_ids:
+        if marker_id in board.points:
+            u, v = board.points[marker_id]
+            print(f'  {role(layout, marker_id)} marker: {abs(u if u < 1.5 else u - 3) * size * 100:.1f} cm and '
+                  f'{abs(v if v < 1.5 else v - 3) * size * 100:.1f} cm outside the grid corner')
+    learned = {'square_size': round(size, 4),
+               'points': {int(i): [round(u * size, 4), round(v * size, 4)] for i, (u, v) in board.points.items()}}
+    for shape, z in heights.items():
+        learned[f'{shape.lower()}_height'] = round(z - table_z, 4)
+        print(f'  {shape} pieces are {(z - table_z) * 100:.1f} cm tall')
+
+    data = calibration.to_dict()
+    data['board'] = learned
+    with open(args.calibration, 'w') as f:
+        f.write('# Written by tools/check_markers.py calibrate. Redo it if the camera, arm or board markers move.\n'
+                '# planes: camera pixels to the arm base frame. board: learned from the markers, in metres.\n')
+        yaml.safe_dump(data, f, default_flow_style=None, sort_keys=False)
+    print(f'\nSaved {args.calibration}.')
+    _update_teach_file(grid, size)
     return 0
+
+
+def _ask_position(prompt, arm):
+    """[x, y, z] read from the arm on Enter, typed as 'x y z', or 's' / 'd' for skip / done."""
+    while True:
+        answer = input(prompt).strip().lower()
+        if answer in ('s', 'd'):
+            return answer
+        if not answer:
+            xyz = arm._tool()[:3]
+        else:
+            try:
+                xyz = [float(v) for v in answer.split()]
+            except ValueError:
+                xyz = []
+            if len(xyz) != 3:
+                print('  Press Enter to read the arm, or type three numbers: x y z.')
+                continue
+        print(f'  recorded ({xyz[0]:.3f}, {xyz[1]:.3f}, {xyz[2]:.3f})')
+        return list(xyz)
+
+
+def _update_teach_file(grid, size):
+    """Offer to put the learned board into calibration.yaml, which arm.py reads today."""
+    from unbeatabot.teach import check, save
+
+    path = os.path.join(PKG, 'config', 'calibration.yaml')
+    with open(path) as f:
+        cal = yaml.safe_load(f)
+    cal['square_size'] = round(size, 4)
+    for name in ('corner_1', 'corner_3', 'corner_7'):
+        cal[name] = [round(v, 4) for v in grid[name]]
+    print(f'\nFor calibration.yaml (what arm.py uses today): squares {size:.4f} m, ' +
+          ', '.join(f'{name} {cal[name]}' for name in ('corner_1', 'corner_3', 'corner_7')))
+    for warning in check(cal):
+        print(f'WARNING: {warning}')
+    print('Its tray spots are not changed; teach them with `ros2 run unbeatabot teach` (s keeps the rest).')
+    if input('Update calibration.yaml with this board? [y/N] ').strip().lower() == 'y':
+        save(cal, path)
+        print(f'Saved {path}.')
 
 
 # ---------------------------------------------------------------- move
@@ -342,7 +432,12 @@ def main():
     parser.add_argument('--no-window', action='store_true', help='no live view; print the report only')
     parser.add_argument('--seconds', type=float, help='how long the camera step watches (default: until q)')
     args = parser.parse_args()
-    layout = Layout.load()
+    layout = Layout.load(learned=False)
+    if args.step != 'calibrate' and os.path.exists(args.calibration):
+        with open(args.calibration) as f:
+            board = (yaml.safe_load(f) or {}).get('board')
+        if board:                           # use the board learned by calibrate
+            layout = layout.with_board(board)
     step = {'camera': check_camera, 'calibrate': calibrate, 'reach': check_reach, 'move': move}[args.step]
     sys.exit(step(args, layout))
 

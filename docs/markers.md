@@ -11,8 +11,8 @@ All IDs are from OpenCV's `DICT_4X4_50`.
 
 | IDs | Piece | Printed size | Where |
 |---|---|---|---|
-| 0, 1, 2, 3 | Board corners | 30 mm | Just outside the grid, next to squares 1, 3, 9 and 7. Each centre is `corner_offset` (35 mm) out from the grid's outer corner along both edges. |
-| 10 to 18 | Squares 1 to 9 | 30 mm | Centred in each square. An O covers it completely and an X's plus breaks it up, so either way it stops reading. |
+| 0, 1, 2, 3 | Board corners | 30 mm | Just outside the grid, next to squares 1, 3, 9 and 7. Anywhere close to the corner: `calibrate` reads where each one is. They must move with the board, so stick them to card under it or to the table if the board stays put. |
+| 10 to 18 | Squares 1 to 9 | 30 mm | In the middle of each square, as close as you can: `calibrate` takes them as the square centres and says how far off each one is. An O covers it completely and an X's plus breaks it up, so either way it stops reading. |
 | 20 to 29 | X tokens | 15 mm | On the 21 mm square in the middle of the plus. The marker's edges run along the plus's arms. |
 | 30 to 39 | O tokens | 30 mm | Centred on top of each O (70 mm across), any way round. |
 
@@ -43,24 +43,38 @@ own marker is hidden, so a token held over the board doesn't count yet. `read_bo
 same 9-character string as `game.py`, and `MarkerWatcher` is a drop-in for `vision.MoveWatcher`
 that returns the player's square once a new token has stayed put for `still` seconds.
 
-## How it finds things in the arm's frame
+## Calibrating: nothing measured by hand
 
-A `Calibration` turns camera pixels into the arm's base frame. It is fitted once:
+`python3 tools/check_markers.py calibrate` sets everything up from the markers and the arm alone:
 
-1. With the camera fixed, touch the centre of at least 4 table-level markers with the gripper (the
-   corner markers work) and read `/get_tool`. That gives the table plane.
-2. Optionally, put tokens at 4 spots and touch the centre of their top markers. That gives a second
-   plane at token height, which removes the error from the marker on top of a token sitting higher
-   than the table (in the test camera, about 3 mm at 2 cm high). `x_height` and `o_height` in
-   `config/markers.yaml` say how high each token's marker is.
-3. `Calibration.fit((z_table, pairs), (z_top, pairs))` then `save()`.
+1. **The board, from the camera.** With the board empty, the camera reads the square markers (at
+   least 6 of the 9). Each sits in the middle of its square, so together they give the grid, in
+   squares rather than centimetres. Where each corner marker sits is read off that grid.
+2. **The real size, from the arm.** You touch 4 or more markers with the closed fingertips and press
+   Enter (the 4 corners when they are all in view). The arm reports where each one is in metres. That
+   ties camera pixels to the arm's base frame and gives the real square size.
+3. **Piece heights, if you want.** Touch the top of an X and of an O standing on the table.
+
+It then prints what it found as checks: the square size and how even the four edges are, how level
+the touched points are, how far each square marker is from the middle of its square (over 10 mm:
+re-stick it) and where each corner marker is. It saves `config/marker_calibration.yaml`: the camera
+link (`planes`) and the learned board (`board`). `Layout.load()` uses that board in place of
+`square_size`, `corner_offset`, `x_height` and `o_height` in `markers.yaml`, which are only the
+fallback before the first calibration.
+
+Last, it offers to write the grid corners and square size into `calibration.yaml`, so `arm.py` and the
+game use the same board today, before they read the markers directly. Its tray spots are not changed.
+
+Redo it when the camera, the arm or a board marker moves. Moving the whole board is fine once the
+game reads the board from the camera, as long as the corner markers move with it.
 
 After that:
-- `square_targets()` gives the 9 square centres wherever the board is put, so the board corners
-  don't need teaching again.
+- `square_targets()` gives the 9 square centres wherever the board is put.
 - `free_tokens(..., shape)` lists the robot's tokens that aren't on the board, with position and
   turn. `grip_yaws()` turns that into four tool yaws, one per quarter turn, for `wrist.choose_yaw`.
-- Refit only when the camera or the arm moves.
+- A second plane at piece height (`Calibration.fit` with two lists) would remove the small error from
+  the marker on top of a piece sitting higher than the table: about 3 mm at 2 cm high in the test
+  camera. `calibrate` doesn't fit one yet.
 
 ## Measured on synthetic pictures
 
@@ -75,7 +89,7 @@ tokens shaped like the real ones: square centres within 0.1 mm, tokens within 0.
 | Step | Needs | What it does |
 |---|---|---|
 | `camera` | a camera | Live view with every marker outlined and the board as read. Press q, and it lists how often each marker was read (90 % or more is OK). |
-| `calibrate` | camera + arm driver | Records the board markers, then asks you to touch each one's centre with the gripper and press Enter. Saves `config/marker_calibration.yaml`. |
+| `calibrate` | camera + arm driver | Learns the board from the square markers, then asks you to touch 4 or more markers (and optionally a piece top) with the gripper. Saves `config/marker_calibration.yaml` and offers to update `calibration.yaml`. See above. |
 | `reach` | calibration | Prints where every square, corner and piece is in the arm's frame, and whether the arm can point down at it and above it. Nothing moves. |
 | `move` | calibration + arm driver | **Moves the arm.** Goes home, then hovers `--hover` (10 cm, at least 5 cm) above each marker, asking before every move, and asks whether it is centred. |
 
@@ -94,15 +108,15 @@ can't be jogged. `--image photo.jpg` runs `camera` or `reach` on a photo.
 
 These steps touch files that other issues own, so agree them in an issue first.
 
-- **Calibration teaching:** `tools/check_markers.py calibrate` does this for now. Folding it into
-  `teach.py` is up to #2.
+- **Calibration teaching:** `tools/check_markers.py calibrate` does this for now, and can fill in
+  `calibration.yaml`'s corners and square size. Folding it into `teach.py` is up to #2.
 - **Camera input:** switch `camera_input.py` from `vision.MoveWatcher` to `markers.MarkerWatcher`.
   This is a one-line change. Owner: #4.
 - **Picking anywhere:** let `Arm.pick` take a measured position and yaws instead of a fixed tray
   spot, and have the game manager pass them from `free_tokens()`. This changes how `pick()` is
   called. Owners: #3 and #5.
 - **Lab value:** measure `grip_offset` (the yaw that grips an X relative to its marker) and fill it
-  into `config/markers.yaml`. `square_size` (11 cm) and the token heights (3 cm) are measured.
-- **`calibration.yaml` still says 10 cm squares.** It belongs to #2, so ask eszain to change
-  `square_size` to 0.11 there too, or `board.py` will place pieces 1 cm off per square.
+  into `config/markers.yaml`. The square size and piece heights come from `calibrate`.
+- **`calibration.yaml` still says 10 cm squares** until someone runs `teach` or lets `calibrate`
+  update it. It belongs to #2, so tell eszain when it changes.
 - **Real photos:** check the sizes and detection with the lab camera at its real height and angle.
