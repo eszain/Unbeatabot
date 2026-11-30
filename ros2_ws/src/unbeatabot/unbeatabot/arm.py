@@ -105,10 +105,26 @@ class Arm:
             yaws = [yaws[0] + 90.0 * k for k in range(4)]
         return choose_yaw(x, y, yaws)
 
-    def _down_and_up(self, shape, target, act):
+    def grip_yaws(self, shape, angle):
+        """Tool yaws that grip a `shape` token whose marker points `angle` degrees (from /spare_pieces).
+
+        wrist_angles in grasp.yaml grip a token lying square to the arm. An X's marker has its edges
+        along the cross's arms, so turning those angles by the marker's angle grips the X across its
+        flat ends however it lies. An O is round: its wrist_angles do as they are.
+        """
+        yaws = list(self.grasp[shape]['wrist_angles'])
+        if shape == 'X':
+            yaws = [(yaw + angle + 180.0) % 360.0 - 180.0 for yaw in yaws]
+        return yaws
+
+    def can_pick_at(self, shape, x, y, angle=0.0):
+        """True if the wrist can turn to grip a token here (the arm's reach is checked by moving)."""
+        return choose_yaw(x, y, self.grip_yaws(shape, angle)) is not None
+
+    def _down_and_up(self, shape, target, act, yaws=None):
         """Travel over target, go straight down, run act() at the bottom and come back up. Result of act()."""
         x, y, z = target
-        yaw = self._yaw(shape, x, y)
+        yaw = self._yaw(shape, x, y) if yaws is None else choose_yaw(x, y, yaws)
         if yaw is None:
             return False
         grasp_z = z + self.grasp[shape]['grasp_height']
@@ -120,6 +136,12 @@ class Arm:
         up = self._move(x, y, z + self.grasp['approach_height'], yaw) and self._move(x, y, z + self.grasp['travel_height'], yaw)
         return bool(result) and up
 
+    def _grab(self):
+        held = self._set_gripper(self.grasp['gripper_closed']) <= self.grasp['missed_grasp']
+        if not held:
+            self._set_gripper(self.grasp['gripper_open'])
+        return held
+
     def pick(self, shape, spot):
         """Pick up the `shape` ('X' or 'O') token from tray spot `spot` (0-based).
 
@@ -127,15 +149,17 @@ class Arm:
         If the fingers closed all the way (missed grasp), retry once.
         Return True when the token is held, False after the second miss.
         """
-        def grab():
-            held = self._set_gripper(self.grasp['gripper_closed']) <= self.grasp['missed_grasp']
-            if not held:
-                self._set_gripper(self.grasp['gripper_open'])
-            return held
+        return self._pick(shape, self.tray[spot])
 
+    def pick_at(self, shape, x, y, z, angle=0.0):
+        """Pick up the `shape` token standing at (x, y) on the table at height z, as the camera saw it
+        (/spare_pieces), its marker pointing `angle` degrees. Same checks and retry as pick()."""
+        return self._pick(shape, (x, y, z), self.grip_yaws(shape, angle))
+
+    def _pick(self, shape, target, yaws=None):
         for _ in range(2):
             self._set_gripper(self.grasp['gripper_open'])
-            if self._down_and_up(shape, self.tray[spot], grab):
+            if self._down_and_up(shape, target, self._grab, yaws):
                 return True
         return False
 

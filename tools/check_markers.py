@@ -281,7 +281,9 @@ def calibrate(args, layout):
        its square, so they give the grid; the corner markers' places are read off it.
     2. You touch 4 or more markers with the gripper. The arm reports where they are in metres, which
        ties camera pixels to the arm and gives the board's real size.
-    3. Optionally you touch the top of an X and of an O, which gives the pieces' heights.
+    3. You touch the marker on top of 2 to 4 pieces standing beside the board. That gives where the
+       camera is, so markers on top of pieces are placed right however the camera is angled, and it
+       gives the pieces' heights. Put the pieces in view, off the board and far apart, before looking.
     Saves marker_calibration.yaml (camera link and learned board), and can update calibration.yaml so the
     arm code that reads it today uses the same board.
 
@@ -318,7 +320,8 @@ def calibrate(args, layout):
     print('\nFor each marker: jog the gripper (Kinova Web App or gamepad), pointing straight down, until the')
     print('closed fingertips touch the centre of the marker, then press Enter to record /get_tool.')
     print('s skips a marker, d finishes, and typing "x y z" (metres) records that position instead.\n')
-    pairs, heights = [], {}
+    pairs, raised = [], []
+    pieces = [i for i in sorted(seen) if layout.shape_of(i)]
     try:
         for marker_id in touch + [i for i in layout.corner_ids + layout.square_ids if i in seen and i not in touch]:
             optional = len(pairs) >= 4
@@ -329,12 +332,16 @@ def calibrate(args, layout):
             if isinstance(xyz, list):
                 pairs.append((seen[marker_id].centre, xyz))
         if len(pairs) >= 4:
-            print('\nPiece heights (s to keep the ones in markers.yaml):')
-            for shape in ('X', 'O'):
-                xyz = _ask_position(f'Fingertips on the middle of the top of an {shape} piece, standing on the table: ',
-                                    arm)
+            if pieces:
+                print('\nNow the pieces standing beside the board, for the camera angle and their heights.')
+                print('Fingertips on the centre of the marker on top of each one. Two far apart is enough;')
+                print('three or four is better. s skips one, d finishes.')
+            for marker_id in pieces:
+                xyz = _ask_position(f'Piece marker {marker_id} ({role(layout, marker_id)}): ', arm)
+                if xyz == 'd':
+                    break
                 if isinstance(xyz, list):
-                    heights[shape] = xyz[2]
+                    raised.append((seen[marker_id].centre, xyz, layout.shape_of(marker_id)))
     finally:
         _shutdown()
     if len(pairs) < 4:
@@ -342,7 +349,20 @@ def calibrate(args, layout):
 
     table = [xyz[2] for _, xyz in pairs]
     table_z = sum(table) / len(table)
-    calibration = Calibration.fit((table_z, [(pixel, xyz[:2]) for pixel, xyz in pairs]))
+    camera_at = None
+    if len(raised) < 2:
+        print('\nWithout two piece tops the camera angle is unknown, so markers on top of pieces would be placed')
+        print('as if they lay on the table: off by centimetres when the camera looks at an angle.')
+        answer = input('Roughly where is the camera lens, in metres from the arm base ("x y z"), or Enter to skip: ')
+        try:
+            camera_at = [float(v) for v in answer.split()] if answer.strip() else None
+        except ValueError:
+            camera_at = None
+        if camera_at is not None and len(camera_at) != 3:
+            camera_at = None
+    calibration = Calibration.fit_points([(p, xyz) for p, xyz in pairs] + [(p, xyz) for p, xyz, _ in raised],
+                                         camera=camera_at, level=0.01)
+    table_z = calibration.table_z
     grid_corners = {'corner_1': (0, 0), 'corner_3': (3, 0), 'corner_9': (3, 3), 'corner_7': (0, 3)}
     grid = {name: calibration.to_arm(board.pixel(u, v), table_z) for name, (u, v) in grid_corners.items()}
     edges = [math.dist(grid[a][:2], grid[b][:2]) / 3 for a, b in
@@ -353,8 +373,21 @@ def calibrate(args, layout):
     print(f'The table is at z = {table_z:.3f} m; the touches differ by up to {1000 * (max(table) - min(table)):.0f} mm'
           ' in height (more than 10 mm: the table is tilted or a touch was off).')
     if len(pairs) > 4:      # with spare points, see how well each fits the others
-        worst = max(math.dist(calibration.to_arm(pixel, table_z)[:2], xyz[:2]) for pixel, xyz in pairs)
-        print(f'The worst touched point is {worst * 1000:.1f} mm from where the camera puts it.')
+        worst = max(math.dist(calibration.to_arm(pixel, xyz[2])[:2], xyz[:2]) for pixel, xyz in pairs)
+        print(f'The worst touched board point is {worst * 1000:.1f} mm from where the camera puts it.')
+    if calibration.camera is not None:
+        cx, cy, cz = calibration.camera
+        how = 'from the piece tops' if len(raised) >= 2 else 'as you gave it'
+        print(f'The camera is at about ({cx:.2f}, {cy:.2f}, {cz:.2f}) m, {how}: '
+              f'{math.hypot(cx, cy):.2f} m from the arm base and {cz - table_z:.2f} m above the table. '
+              'Check that this is roughly right.')
+        for pixel, xyz, shape in raised:
+            flat = math.dist(Calibration(calibration.planes).to_arm(pixel, xyz[2])[:2], xyz[:2])
+            fixed = math.dist(calibration.to_arm(pixel, xyz[2])[:2], xyz[:2])
+            print(f'  {shape} top: {flat * 1000:.0f} mm off without the height correction, '
+                  f'{fixed * 1000:.1f} mm with it')
+    else:
+        print('No height correction: markers on top of pieces are placed as if they lay on the table.')
     off = {i: d * size * 1000 for i, d in board.off_centre.items()}
     worst_square = max(off, key=off.get)
     print(f'Square markers are up to {off[worst_square]:.0f} mm from the middle of their squares '
@@ -366,15 +399,18 @@ def calibrate(args, layout):
                   f'{abs(v if v < 1.5 else v - 3) * size * 100:.1f} cm outside the grid corner')
     learned = {'square_size': round(size, 4),
                'points': {int(i): [round(u * size, 4), round(v * size, 4)] for i, (u, v) in board.points.items()}}
-    for shape, z in heights.items():
-        learned[f'{shape.lower()}_height'] = round(z - table_z, 4)
-        print(f'  {shape} pieces are {(z - table_z) * 100:.1f} cm tall')
+    for shape in ('X', 'O'):
+        tops = [xyz[2] - table_z for _, xyz, s in raised if s == shape]
+        if tops:
+            learned[f'{shape.lower()}_height'] = round(sum(tops) / len(tops), 4)
+            print(f'  {shape} pieces are {learned[f"{shape.lower()}_height"] * 100:.1f} cm tall')
 
     data = calibration.to_dict()
     data['board'] = learned
     with open(args.calibration, 'w') as f:
         f.write('# Written by tools/check_markers.py calibrate. Redo it if the camera, arm or board markers move.\n'
-                '# planes: camera pixels to the arm base frame. board: learned from the markers, in metres.\n')
+                '# planes: camera pixels to the arm base frame at the table. camera: where the lens is (metres),\n'
+                '# for markers above the table. board: learned from the markers, in metres.\n')
         yaml.safe_dump(data, f, default_flow_style=None, sort_keys=False)
     print(f'\nSaved {args.calibration}.')
     _update_teach_file(grid, size)

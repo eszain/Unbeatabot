@@ -13,6 +13,9 @@ ros2_ws/src/unbeatabot/          ROS 2 Jazzy package (ament_python)
   unbeatabot/fake_arm.py         stand-in for the arm's services, for working at home
   unbeatabot/vision.py           find the board, read the new piece, X or O (plain OpenCV)
   unbeatabot/camera_input.py     camera node: publishes the player's move on /player_move
+  unbeatabot/markers.py          read the board and pieces from ArUco markers; camera-to-arm calibration
+  unbeatabot/marker_input.py     marker node: publishes /board_state and the robot's /spare_pieces
+  unbeatabot/game_view.py        the game screen: shows /game_state, play by clicking
   config/calibration.yaml        board corners and tray spots (taught on the real arm)
   config/grasp.yaml              heights, gripper values, wrist angles (tuned on the real arm)
   test/                          pytest tests, run by CI on every pull request
@@ -86,6 +89,7 @@ python3 tools/arm_cli.py grip 0.0                               # let go, then l
 | `arm.py` | real arm or `fake_arm` | services `/set_tool`, `/get_tool`, `/set_gripper`, `/get_gripper`, `/home` (`kinova_gen3_interfaces`) |
 | game manager | game view, anyone | topic `/game_state`, `std_msgs/msg/String`, JSON (below), sent on every change |
 | camera input | game manager, game view | topic `/board_state`, `std_msgs/msg/String`, 9 characters, each `X`, `O` or a space (as in `game.py`), sent each time the board settles |
+| marker input (with a marker calibration) | game manager | topic `/spare_pieces`, `std_msgs/msg/String`, JSON list of `{id, shape, x, y, z, angle}`: the pieces standing off the board, in the arm's frame. While it is up, the robot picks from these instead of the tray (`docs/markers.md`) |
 | game view, terminal | game manager | topic `/new_game`, `std_msgs/msg/Empty`: start another game once the board is cleared |
 
 Both input nodes publish the same message, so the game manager never knows which one is running.

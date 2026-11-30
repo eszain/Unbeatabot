@@ -948,3 +948,102 @@ def test_arm_errors_end_play_instead_of_hanging_the_game():
         rclpy.shutdown()
         if node:
             node.destroy_node()
+
+
+# Picking the pieces the camera sees off the board (/spare_pieces)
+
+class SpareArm(FakeArm):
+    """A FakeArm that also picks at a position, knows its squares, and can refuse a wrist angle."""
+
+    def __init__(self, unreachable=(), **results):
+        super().__init__(**results)
+        self.squares = {s: (0.25 + 0.11 * ((s - 1) // 3), -0.11 + 0.11 * ((s - 1) % 3), -0.02) for s in range(1, 10)}
+        self.unreachable = set(unreachable)
+
+    def pick_at(self, shape, x, y, z, angle=0.0):
+        self.calls.append(('pick_at', shape, x, y, z, angle))
+        return self.picks.pop(0) if self.picks else True
+
+    def can_pick_at(self, shape, x, y, angle=0.0):
+        return (x, y) not in self.unreachable
+
+
+def spare(piece_id, shape, x, y, angle=0.0):
+    return {'id': piece_id, 'shape': shape, 'x': x, 'y': y, 'z': -0.02, 'angle': angle}
+
+
+def spare_game(pieces, present=True, **arm):
+    from unbeatabot.game_manager import SparePieces
+    spares = SparePieces(lambda: present)
+    spares.update(pieces)
+    game = GameManager(SpareArm(**arm), 'X', FakeLog(), spares=spares)
+    game.start()
+    game.arm.calls.clear()
+    return game, spares
+
+
+def test_spare_pieces_takes_only_lists_of_pieces_and_goes_stale():
+    from unbeatabot.game_manager import SparePieces
+    now = [0.0]
+    spares = SparePieces(max_age=2.0, clock=lambda: now[0])
+    assert spares.fresh() is None
+    assert not spares.update({'id': 1}) and not spares.update([{'id': 1, 'shape': 'O'}])
+    assert spares.update([spare(31, 'O', 0.2, -0.26)])
+    assert spares.fresh()[0]['id'] == 31
+    now[0] = 2.5
+    assert spares.fresh() is None
+
+
+def test_the_robot_picks_the_spare_nearest_the_square_it_plays():
+    far, near = spare(31, 'O', 0.20, -0.30), spare(32, 'O', 0.55, 0.20)
+    game, _ = spare_game([far, near, spare(20, 'X', 0.50, 0.20)])
+    assert game.player_move(1)
+    target = game.arm.squares[game.target]
+    picks = [c for c in game.arm.calls if c[0] in ('pick', 'pick_at')]
+    best = min((far, near), key=lambda p: (p['x'] - target[0]) ** 2 + (p['y'] - target[1]) ** 2)
+    assert picks == [('pick_at', 'O', best['x'], best['y'], -0.02, 0.0)]
+    assert ('place', 'O', game.target) in game.arm.calls
+    assert game.spot == 0                                   # the tray was not used
+    assert game.state == State.PLAYER_TURN
+
+
+def test_a_spare_the_wrist_cannot_grip_is_left():
+    game, _ = spare_game([spare(31, 'O', 0.20, -0.30), spare(32, 'O', 0.30, 0.30)], unreachable=[(0.20, -0.30)])
+    game.player_move(1)
+    assert [c[2:4] for c in game.arm.calls if c[0] == 'pick_at'] == [(0.30, 0.30)]
+
+
+def test_no_spare_in_view_asks_for_one_then_picks_it_on_resume():
+    game, spares = spare_game([spare(20, 'X', 0.50, 0.20)])
+    game.player_move(1)
+    assert game.state == State.PICK_HELP and 'sees no O piece' in game.message
+    assert not [c for c in game.arm.calls if c[0] in ('pick', 'pick_at')]
+    spares.update([spare(33, 'O', 0.20, -0.26, 30.0)])
+    assert game.resume()
+    assert ('pick_at', 'O', 0.20, -0.26, -0.02, 30.0) in game.arm.calls
+    assert game.state == State.PLAYER_TURN
+
+
+def test_a_missed_spare_asks_for_help_and_tries_again():
+    game, _ = spare_game([spare(31, 'O', 0.20, -0.26)], picks=[False])
+    game.player_move(1)
+    assert game.state == State.PICK_HELP and 'marker 31' in game.message
+    assert game.resume()
+    assert [c[0] for c in game.arm.calls].count('pick_at') == 2
+    assert game.state == State.PLAYER_TURN
+
+
+def test_without_a_spare_pieces_publisher_the_tray_is_used():
+    game, _ = spare_game([spare(31, 'O', 0.20, -0.26)], present=False)
+    game.player_move(1)
+    assert ('pick', 'O', 0) in game.arm.calls and not [c for c in game.arm.calls if c[0] == 'pick_at']
+    assert game.spot == 1
+
+
+def test_with_spare_pieces_no_tray_spots_are_needed():
+    from unbeatabot.game_manager import SparePieces
+    arm = SpareArm()
+    arm.tray = []
+    GameManager(arm, 'X', FakeLog(), spares=SparePieces())           # no ValueError
+    with pytest.raises(ValueError):
+        GameManager(arm, 'X', FakeLog())

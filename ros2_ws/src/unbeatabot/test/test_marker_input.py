@@ -117,3 +117,43 @@ def test_a_covered_square_in_a_picture_is_occupied():
     reader = BoardReader(LAYOUT)
     picture = scene({}, hidden=(LAYOUT.square_ids[4],))
     assert settled(reader, detect(picture)) == '    ?    '
+
+
+FLAT = Layout.load(learned=False)
+
+
+def _calibration(camera):
+    """Pixels of view(), 100 per square, are 1.1 mm each in the arm's frame; the table is at z 0."""
+    from unbeatabot.markers import Calibration
+    scale = np.diag([FLAT.square_size / 100, FLAT.square_size / 100, 1.0])
+    return Calibration([(0.0, scale)], camera)
+
+
+def _token(calibration, marker_id, square=None, at=None):
+    """A token's marker as the calibrated camera sees it: on its top, 3 cm up."""
+    x, y = at if at is not None else (np.array(square_centre(square, 100.0)) * FLAT.square_size / 100)
+    return marker(marker_id, calibration.to_pixel(x, y, FLAT.height_of(FLAT.shape_of(marker_id))))
+
+
+def test_a_raised_marker_seen_at_an_angle_is_put_on_its_own_square():
+    calibration = _calibration((0.165, 0.60, 0.20))         # low, beyond row 3: square 8's top looks near 5
+    seen = view(hidden=[5, 8])
+    seen[FLAT.x_ids[0]] = _token(calibration, FLAT.x_ids[0], 8)
+    seen[FLAT.o_ids[0]] = _token(calibration, FLAT.o_ids[0], 5)
+    corrected, plain = BoardReader(FLAT, calibration=calibration), BoardReader(FLAT)
+    for reader in (corrected, plain):
+        settled(reader, view())                     # as in a game: the board starts empty
+    assert settled(corrected, seen, 1.0) == '    O  X '
+    assert settled(plain, seen, 1.0) == '    X  ? '         # uncorrected: the X is read on square 5
+
+
+def test_spare_pieces_off_the_board_are_reported_in_the_arms_frame():
+    calibration = _calibration((0.165, 0.60, 0.30))
+    seen = view(hidden=[5])
+    seen[FLAT.x_ids[0]] = _token(calibration, FLAT.x_ids[0], 5)                     # on the board
+    seen[FLAT.o_ids[0]] = _token(calibration, FLAT.o_ids[0], at=(0.50, 0.10))      # beside it
+    spares = BoardReader(FLAT, calibration=calibration).spares(seen)
+    assert [(p['id'], p['shape']) for p in spares] == [(FLAT.o_ids[0], 'O')]
+    assert spares[0]['x'] == pytest.approx(0.50, abs=0.001) and spares[0]['y'] == pytest.approx(0.10, abs=0.001)
+    assert spares[0]['z'] == 0.0
+    assert BoardReader(FLAT).spares(seen) == []                                    # no calibration, no spares

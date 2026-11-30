@@ -53,7 +53,8 @@ that returns the player's square once a new token has stayed put for `still` sec
 2. **The real size, from the arm.** You touch 4 or more markers with the closed fingertips and press
    Enter (the 4 corners when they are all in view). The arm reports where each one is in metres. That
    ties camera pixels to the arm's base frame and gives the real square size.
-3. **Piece heights, if you want.** Touch the top of an X and of an O standing on the table.
+3. **The camera's angle, from piece tops.** Touch the marker on top of 2 to 4 pieces standing beside
+   the board. See "Markers above the table" below.
 
 It then prints what it found as checks: the square size and how even the four edges are, how level
 the touched points are, how far each square marker is from the middle of its square (over 10 mm:
@@ -72,9 +73,38 @@ After that:
 - `square_targets()` gives the 9 square centres wherever the board is put.
 - `free_tokens(..., shape)` lists the robot's tokens that aren't on the board, with position and
   turn. `grip_yaws()` turns that into four tool yaws, one per quarter turn, for `wrist.choose_yaw`.
-- A second plane at piece height (`Calibration.fit` with two lists) would remove the small error from
-  the marker on top of a piece sitting higher than the table: about 3 mm at 2 cm high in the test
-  camera. `calibrate` doesn't fit one yet.
+- Pieces are placed by where they stand, not by where their raised marker looks to be (below).
+
+## Markers above the table
+
+A piece's marker is on its top, 3 cm above the board. A camera on a tripod looking across the board
+at an angle sees it shifted away from itself, by the height times how far the piece is from under
+the camera over how high the camera is. In the lab that is several centimetres, enough to put a
+piece on the neighbouring square, or to send the gripper beside it.
+
+The table homography alone can't tell. Knowing where the camera is fixes it exactly: the marker lies
+on the line from the camera through the table point the homography gives, so at a known height it
+is at one place on that line. `calibrate` finds the camera from the piece tops you touch (each gives
+one such line; the camera is where they meet). If you can't touch them, a tape-measured position is
+nearly as good: 5 cm off there moves the corrected point by a millimetre or two.
+
+With it, `Calibration`:
+- `to_arm(pixel, z)` places a marker at any height correctly,
+- `drop(pixel, height)` gives the pixel straight below a raised marker, where the piece stands,
+- `to_pixel(x, y, z)` goes the other way.
+
+`marker_input`, `locate_tokens`, `read_board`, `token_pose` and `free_tokens` all use it, so pieces are
+put on the right square and picked where they stand. Older calibration files with no camera
+still load, without the correction.
+
+## The robot's pieces, wherever they stand
+
+With a calibration, `marker_input` publishes `/spare_pieces`: every piece standing off the board,
+with where it is in the arm's frame and which way its marker points (JSON list of
+`{id, shape, x, y, z, angle}`). While that topic is up, the game manager picks the robot's piece
+from there, the one nearest the square it is playing that the wrist can grip, with `arm.pick_at`.
+For an X, `grasp.yaml`'s wrist angles are turned by the marker's angle, so the fingers close across
+the cross's flat ends however it lies. With no publisher, it uses the tray spots as before.
 
 ## Measured on synthetic pictures
 
@@ -127,6 +157,8 @@ These steps touch files that other issues own, so agree them in an issue first.
 
 - **Calibration teaching:** `tools/check_markers.py calibrate` does this for now, and can fill in
   `calibration.yaml`'s corners and square size. Folding it into `teach.py` is up to #2.
+- **Camera and ROS on one machine for a game:** `marker_input` needs both. On the lab laptop, attach
+  the camera to WSL (for example `usbipd`) or use a Linux machine.
 - **Camera input:** switch `camera_input.py` from `vision.MoveWatcher` to `markers.MarkerWatcher`.
   This is a one-line change. Owner: #4.
 - **Picking anywhere:** let `Arm.pick` take a measured position and yaws instead of a fixed tray

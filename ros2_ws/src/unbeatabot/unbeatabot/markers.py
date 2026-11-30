@@ -247,11 +247,13 @@ def learn_board(seen, layout, need=6):
     return LearnedBoard(h, points, off)
 
 
-def locate_tokens(seen, layout, h=None):
+def locate_tokens(seen, layout, h=None, calibration=None):
     """{token id: square 1-9 when it is on the board, 0 when it is over a square whose own marker is
     still visible (held above it, not put down yet), None when it is off the board (the tray)}.
 
-    None for the whole result if the board is not found.
+    A token's marker is on its top, above the board. Seen at an angle it looks shifted away from the
+    camera, so with a calibration that knows where the camera is, each one is first moved to the
+    point straight below it. None for the whole result if the board is not found.
     """
     if h is None:
         h = board_homography(seen, layout)
@@ -261,7 +263,10 @@ def locate_tokens(seen, layout, h=None):
     for marker_id, marker in seen.items():
         if layout.shape_of(marker_id) is None:
             continue
-        u, v = _apply(h, marker.centre)
+        pixel = marker.centre
+        if calibration is not None and calibration.corrects_height():
+            pixel = calibration.drop(pixel, layout.height_of(layout.shape_of(marker_id)))
+        u, v = _apply(h, pixel)
         col, row = math.floor(u / layout.square_size), math.floor(v / layout.square_size)
         square = row * 3 + col + 1 if 0 <= col < 3 and 0 <= row < 3 else None
         if square is not None and layout.square_ids[square - 1] in seen:
@@ -270,14 +275,14 @@ def locate_tokens(seen, layout, h=None):
     return where
 
 
-def read_board(seen, layout):
+def read_board(seen, layout, calibration=None):
     """The board as a 9-character string (' ', 'X', 'O', row by row), or None if the board is not
     found or two tokens are on one square.
 
     A square whose own marker is hidden but has no token marker on it is COVERED ('?'): a hand,
     the arm, or a token whose marker was missed in this picture. It is never taken to be empty.
     """
-    where = locate_tokens(seen, layout)
+    where = locate_tokens(seen, layout, calibration=calibration)
     if where is None:
         return None
     cells = [EMPTY] * 9
@@ -302,15 +307,16 @@ class MarkerWatcher:
     until the board is completely empty again (a new game).
     """
 
-    def __init__(self, player='X', still=1.0, layout=None):
+    def __init__(self, player='X', still=1.0, layout=None, calibration=None):
         self.player, self.still = player, still
         self.layout = layout or Layout()
+        self.calibration = calibration
         self.settled = None
         self._last = None
         self._since = None
 
     def update(self, frame, now):
-        state = read_board(detect(frame, self.layout.dictionary), self.layout)
+        state = read_board(detect(frame, self.layout.dictionary), self.layout, self.calibration)
         if state is None:
             self._last = None
             return None
@@ -335,16 +341,25 @@ class MarkerWatcher:
 
 
 class Calibration:
-    """Pixels to the arm's base frame, for a fixed camera looking at the table.
+    """Pixels to the arm's base frame, for a fixed camera looking at the table, possibly at an angle.
 
-    Each plane is a homography from pixels to arm (x, y) at one height z. With two planes a pixel's
-    ray is known exactly (no lens model needed), so a point at any height is found by moving along
-    it. With only the table plane, a token top is placed as if it were on the table, which is off
-    by the token's height times its distance from under the camera divided by the camera's height.
+    The table is a homography from pixels to arm (x, y) at the table's height. A point above the table
+    (a marker on top of a piece) is not where the table homography puts it: seen at an angle, it looks
+    shifted away from the camera. Knowing where the camera is fixes that exactly: the point lies on the
+    line from the camera through the table point the homography gives. The camera's position comes from
+    touching points at another height (piece tops, see fit_points), or from a rough measurement; a few
+    centimetres off there moves the corrected point by only a millimetre or two.
+
+    Older files with two homographies (`planes` at two heights) still work the same way.
     """
 
-    def __init__(self, planes):
+    def __init__(self, planes, camera=None):
         self.planes = sorted(planes, key=lambda p: p[0])     # [(z, 3x3 homography)]
+        self.camera = None if camera is None else np.asarray(camera, np.float64)    # (x, y, z) of the lens
+
+    @property
+    def table_z(self):
+        return self.planes[0][0]
 
     @classmethod
     def fit(cls, *heights):
@@ -361,22 +376,82 @@ class Calibration:
             planes.append((float(z), h))
         return cls(planes)
 
+    @classmethod
+    def fit_points(cls, points, camera=None, level=0.005):
+        """Fit from touched points [(pixel, (x, y, z))] at any heights.
+
+        Points within `level` of the lowest height are the table: at least 4, spread out. Points
+        higher than that (at least 2, ideally far apart) give where the camera is. Without them the
+        camera position can be given as `camera` (x, y, z), measured roughly; with neither, markers
+        above the table are placed as if they were on it.
+        """
+        low = min(xyz[2] for _, xyz in points)
+        table = [(pixel, xyz) for pixel, xyz in points if xyz[2] - low <= level]
+        raised = [(pixel, xyz) for pixel, xyz in points if xyz[2] - low > level]
+        table_z = sum(xyz[2] for _, xyz in table) / len(table)
+        calibration = cls.fit((table_z, [(pixel, xyz[:2]) for pixel, xyz in table]))
+        if len(raised) >= 2:
+            calibration.camera = calibration._camera_from(raised)
+        elif camera is not None:
+            calibration.camera = np.asarray(camera, np.float64)
+        return calibration
+
+    def _camera_from(self, raised):
+        """The point nearest to every line from a raised point through the table point it hides."""
+        a_sum, b_sum = np.zeros((3, 3)), np.zeros(3)
+        for pixel, xyz in raised:
+            below = np.array([*_apply(self.planes[0][1], pixel), self.table_z])
+            d = np.asarray(xyz, np.float64) - below
+            d /= np.linalg.norm(d)
+            m = np.eye(3) - np.outer(d, d)
+            a_sum += m
+            b_sum += m @ below
+        camera = np.linalg.lstsq(a_sum, b_sum, rcond=None)[0]
+        if camera[2] <= self.table_z:
+            raise ValueError('the raised points put the camera below the table: check the touches')
+        return camera
+
     def to_arm(self, pixel, z):
         """(x, y, z) in the arm's base frame of the point at height z seen at this pixel."""
         z0, h0 = self.planes[0]
         p0 = _apply(h0, pixel)
-        if len(self.planes) == 1:
-            return (float(p0[0]), float(p0[1]), float(z))
-        z1, h1 = self.planes[-1]
-        p = p0 + (z - z0) / (z1 - z0) * (_apply(h1, pixel) - p0)
+        if self.camera is not None:
+            c = self.camera
+            t = (c[2] - z) / (c[2] - z0)
+            p = c[:2] + (p0 - c[:2]) * t
+        elif len(self.planes) > 1:
+            z1, h1 = self.planes[-1]
+            p = p0 + (z - z0) / (z1 - z0) * (_apply(h1, pixel) - p0)
+        else:
+            p = p0
         return (float(p[0]), float(p[1]), float(z))
 
+    def to_pixel(self, x, y, z):
+        """The pixel where the camera sees the arm-frame point (x, y, z)."""
+        z0, h0 = self.planes[0]
+        if self.camera is not None:
+            c = self.camera
+            t = (c[2] - z0) / (c[2] - z)
+            x, y = c[0] + (x - c[0]) * t, c[1] + (y - c[1]) * t
+        return _apply(np.linalg.inv(h0), (x, y))
+
+    def drop(self, pixel, height):
+        """The pixel straight below a point `height` above the table seen at `pixel`: where its base is."""
+        x, y, _ = self.to_arm(pixel, self.table_z + height)
+        return self.to_pixel(x, y, self.table_z)
+
+    def corrects_height(self):
+        return self.camera is not None or len(self.planes) > 1
+
     def to_dict(self):
-        return {'planes': [{'z': z, 'homography': h.tolist()} for z, h in self.planes]}
+        data = {'planes': [{'z': z, 'homography': h.tolist()} for z, h in self.planes]}
+        if self.camera is not None:
+            data['camera'] = [round(float(v), 4) for v in self.camera]
+        return data
 
     @classmethod
     def from_dict(cls, data):
-        return cls([(p['z'], np.array(p['homography'], np.float64)) for p in data['planes']])
+        return cls([(p['z'], np.array(p['homography'], np.float64)) for p in data['planes']], data.get('camera'))
 
     def save(self, path):
         import yaml
@@ -393,6 +468,24 @@ class Calibration:
             return cls.from_dict(yaml.safe_load(f))
 
 
+def calibration_path():
+    """config/marker_calibration.yaml: the source tree's copy if there is one, else the installed one."""
+    path = os.path.join(os.path.dirname(__file__), '..', 'config', 'marker_calibration.yaml')
+    if os.path.exists(path):
+        return path
+    try:
+        from ament_index_python.packages import get_package_share_directory
+        return os.path.join(get_package_share_directory('unbeatabot'), 'config', 'marker_calibration.yaml')
+    except Exception:
+        return path
+
+
+def load_calibration(path=None):
+    """The saved Calibration, or None if there is none yet."""
+    path = path or calibration_path()
+    return Calibration.load(path) if os.path.exists(path) else None
+
+
 def _normalise(angle):
     """Degrees in (-180, 180]."""
     a = math.fmod(angle, 360.0)
@@ -400,9 +493,11 @@ def _normalise(angle):
     return a
 
 
-def token_pose(marker, calibration, layout, table_z=0.0):
-    """(x, y, z, angle) of a token in the arm's base frame. z is the table under it, angle is the
-    direction of its marker's top edge in degrees about the arm's z axis."""
+def token_pose(marker, calibration, layout, table_z=None):
+    """(x, y, z, angle) of a token in the arm's base frame. z is the table under it (the
+    calibration's table unless given), angle is the direction of its marker's top edge in degrees
+    about the arm's z axis."""
+    table_z = calibration.table_z if table_z is None else table_z
     top = table_z + layout.height_of(layout.shape_of(marker.id))
     x0, y0, _ = calibration.to_arm(marker.centre, top)
     # Average all four edges in the arm frame: the top and bottom edges run along the marker's
@@ -422,20 +517,21 @@ def grip_yaws(angle, layout):
     return [_normalise(angle + layout.grip_offset + 90.0 * k) for k in range(4)]
 
 
-def square_targets(seen, layout, calibration, table_z=0.0):
+def square_targets(seen, layout, calibration, table_z=None):
     """{square: (x, y, z)} centres of the 9 squares in the arm's base frame, from where the board is
     in this picture. None if the board is not found. Replaces teaching the board's corners."""
     h = board_homography(seen, layout)
     if h is None:
         return None
     to_pixels = np.linalg.inv(h)
+    table_z = calibration.table_z if table_z is None else table_z
     return {square: calibration.to_arm(_apply(to_pixels, square_centre(square, layout.square_size)), table_z)
             for square in range(1, 10)}
 
 
-def free_tokens(seen, layout, calibration, shape, table_z=0.0):
+def free_tokens(seen, layout, calibration, shape, table_z=None):
     """[(id, (x, y, z, angle))] of the `shape` tokens that are not on the board, lowest ID first."""
-    where = locate_tokens(seen, layout)
+    where = locate_tokens(seen, layout, calibration=calibration)
     if where is None:
         where = {i: None for i in seen if layout.shape_of(i)}
     return [(i, token_pose(seen[i], calibration, layout, table_z))

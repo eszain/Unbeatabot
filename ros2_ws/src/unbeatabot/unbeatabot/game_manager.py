@@ -8,6 +8,7 @@
     /resume       std_msgs/msg/Empty   in   carry on after a HELP NEEDED message
     /new_game     std_msgs/msg/Empty   in   after a game: start the next one, board cleared
     /board_state  std_msgs/msg/String  in   optional: the 9 squares as the camera sees them
+    /spare_pieces std_msgs/msg/String  in   optional: the robot's pieces standing off the board (JSON)
     /game_state   std_msgs/msg/String  out  JSON (see README), sent on every change
 
 While something publishes /board_state, the camera is checked against the game's record
@@ -24,6 +25,12 @@ The player's move can come from the camera too, with no /player_move: on the pla
 one newly occupied square, every other square as recorded, that stays so for `camera_steady`
 seconds (default 1.5; twice that for a '?', which a hand could also cause) is their move.
 `camera_moves:=false` turns this off. Before each game the camera has to see an empty board.
+
+While something publishes /spare_pieces (marker_input with a marker calibration), the robot
+takes its pieces from wherever the camera sees them standing off the board, the reachable one
+nearest the square it is playing, instead of from the tray spots in calibration.yaml. Each is
+picked with the wrist turned to the piece (arm.pick_at). If none is in view and reachable, the
+game asks for one to be put down beside the board.
 
 GameManager is plain Python and takes the arm and camera as arguments. ROS is only imported
 inside the functions that need it, so the game can be tested without it.
@@ -44,6 +51,7 @@ TOKENS = {'X': 5, 'O': 4}       # the most tokens the robot can need in one game
 CAMERA_WAIT = 5.0               # seconds
 SETTLE = 2.0                    # seconds the camera gets to look again once the arm has parked
 STEADY = 1.5                    # seconds a new piece of the player's shape must stay to be their move
+SPARE_AGE = 2.0                 # seconds a /spare_pieces reading stays usable
 COVERED = '?'                   # in a camera reading: occupied, shape unknown
 
 
@@ -106,6 +114,36 @@ class CameraBoard:
             return newest()
 
 
+class SparePieces:
+    """The newest list of the pieces the camera sees standing off the board (/spare_pieces).
+
+    update() takes the list of {id, shape, x, y, z, angle} dicts; fresh() gives it while it is at
+    most `max_age` seconds old, else None. `present` says whether anything is publishing it.
+    """
+
+    KEYS = ('id', 'shape', 'x', 'y', 'z', 'angle')
+
+    def __init__(self, present=lambda: True, max_age=SPARE_AGE, clock=time.monotonic):
+        self.present, self.max_age, self.clock = present, max_age, clock
+        self._pieces, self._at = None, None
+        self._lock = threading.Lock()
+
+    def update(self, pieces):
+        """Take a new list. Return False if it is not a list of pieces."""
+        if not isinstance(pieces, list) or not all(
+                isinstance(p, dict) and all(k in p for k in self.KEYS) and p['shape'] in ('X', 'O') for p in pieces):
+            return False
+        with self._lock:
+            self._pieces, self._at = [dict(p) for p in pieces], self.clock()
+        return True
+
+    def fresh(self):
+        with self._lock:
+            if self._at is None or self.clock() - self._at > self.max_age:
+                return None
+            return list(self._pieces)
+
+
 class GameManager:
     """The turn loop, game after game.
 
@@ -117,7 +155,7 @@ class GameManager:
     """
 
     def __init__(self, arm, player='X', log=None, publish=None, camera=None, camera_wait=CAMERA_WAIT,
-                 camera_moves=True, steady=STEADY, clock=time.monotonic):
+                 camera_moves=True, steady=STEADY, clock=time.monotonic, spares=None):
         player = str(player).upper()
         if player not in ('X', 'O'):
             raise ValueError(f'player must be X or O, not {player!r}')
@@ -127,9 +165,10 @@ class GameManager:
         self.publish = publish or (lambda snapshot: None)
         self.camera, self.camera_wait = camera, camera_wait
         self.camera_moves, self.steady, self.clock = camera_moves, steady, clock
+        self.spares = spares
         tray = getattr(arm, 'tray', None)       # Arm loads the spots from calibration.yaml
         self.spots = max(TOKENS.values()) if tray is None else len(tray)
-        if not self.spots:
+        if not self.spots and spares is None:
             raise ValueError('config/calibration.yaml has no tray spots')
         self.score = {'player': 0, 'robot': 0, 'draw': 0}
         self.message = ''
@@ -141,6 +180,7 @@ class GameManager:
         self.state = State.SETUP
         self.spot = 0               # next unused tray spot (0-based)
         self.target = None          # square the robot is playing
+        self._from_tray = True      # the token being moved came from the tray (not the camera's spares)
         self.result = None          # 'player', 'robot' or 'draw' once the game is over
         self._unseen = False        # PLACE_HELP was asked because the camera saw no token
         self._overruled = set()     # camera disagreements the player has dismissed this game
@@ -166,7 +206,7 @@ class GameManager:
         self._tell(f'New game: you are {self.player}, the robot is {self.robot}. '
                    f'Load the tray with {self.robot} tokens.')
         self.log.info(show(self.board))
-        if self.spots < TOKENS[self.robot]:
+        if self.spots < TOKENS[self.robot] and not self._spares_on():
             self.log.warning(f'The tray has {self.spots} spots in calibration.yaml, but the robot can need '
                              f'{TOKENS[self.robot]} tokens in a game. It will ask for a refill when they run out.')
         self.arm.park()
@@ -254,20 +294,41 @@ class GameManager:
         self._move_token()
 
     def _move_token(self):
-        """Carry the token on the next tray spot to the target square."""
+        """Carry a token to the target square: one the camera sees beside the board, or the next on
+        the tray."""
         self._unseen = False
-        if self.spot >= self.spots:
-            self._ask_for_help(
-                State.PICK_HELP,
-                f'the robot has no {self.robot} tokens left. Refill tray spots 1 to {self.spots}.')
-            return
         before = self.camera.mark() if self.camera else None
-        if not self.arm.pick(self.robot, self.spot):
-            self._ask_for_help(
-                State.PICK_HELP,
-                f'the robot could not pick up the {self.robot} token from tray spot {self.spot + 1}. '
-                'Seat the token properly on that spot and the robot will try again.')
-        elif not self.arm.place(self.robot, self.target):
+        if self._spares_on():
+            piece = self._choose_spare()
+            if piece is None:
+                self._ask_for_help(
+                    State.PICK_HELP,
+                    f'the camera sees no {self.robot} piece the robot can reach. Stand one beside the board, '
+                    'marker up, where the camera can see it.')
+                return
+            self._from_tray = False
+            picked = self.arm.pick_at(self.robot, piece['x'], piece['y'], piece['z'], piece['angle'])
+            if not picked:
+                self._ask_for_help(
+                    State.PICK_HELP,
+                    f'the robot could not pick up the {self.robot} piece with marker {piece["id"]} at '
+                    f'({piece["x"]:.2f}, {piece["y"]:.2f}). Stand it upright, marker up, and the robot will try '
+                    'again.')
+                return
+        else:
+            if self.spot >= self.spots:
+                self._ask_for_help(
+                    State.PICK_HELP,
+                    f'the robot has no {self.robot} tokens left. Refill tray spots 1 to {self.spots}.')
+                return
+            self._from_tray = True
+            if not self.arm.pick(self.robot, self.spot):
+                self._ask_for_help(
+                    State.PICK_HELP,
+                    f'the robot could not pick up the {self.robot} token from tray spot {self.spot + 1}. '
+                    'Seat the token properly on that spot and the robot will try again.')
+                return
+        if not self.arm.place(self.robot, self.target):
             self._ask_for_help(
                 State.PLACE_HELP,
                 f'the robot could not place its {self.robot} token on square {self.target}. Put that token '
@@ -290,7 +351,8 @@ class GameManager:
     def _finish_robot_move(self, parked=False):
         """The robot's token is on the target square: record it, get out of the way, check the game."""
         self._record(self.target, self.robot)
-        self.spot += 1
+        if self._from_tray:
+            self.spot += 1
         if not parked:
             self.arm.park()
         if not self._check_over():
@@ -321,6 +383,22 @@ class GameManager:
         return True
 
     # The camera
+
+    def _spares_on(self):
+        return self.spares is not None and self.spares.present()
+
+    def _choose_spare(self):
+        """The robot's piece to pick: of those the camera sees off the board that the wrist can grip,
+        the one nearest the target square. None if there is none."""
+        pieces = self.spares.fresh() or []
+        can_pick = getattr(self.arm, 'can_pick_at', lambda *args: True)
+        usable = [p for p in pieces if p['shape'] == self.robot and can_pick(self.robot, p['x'], p['y'], p['angle'])]
+        if not usable:
+            return None
+        square = getattr(self.arm, 'squares', {}).get(self.target)
+        if square is None:
+            return usable[0]
+        return min(usable, key=lambda p: (p['x'] - square[0]) ** 2 + (p['y'] - square[1]) ** 2)
 
     def _camera_on(self):
         return self.camera is not None and self.camera.present()
@@ -496,12 +574,15 @@ def create_node(arm):
     states = node.create_publisher(
         String, 'game_state', QoSProfile(depth=10, durability=DurabilityPolicy.TRANSIENT_LOCAL))
     camera = CameraBoard(lambda: node.count_publishers('board_state') > 0)
+    spares = SparePieces(lambda: node.count_publishers('spare_pieces') > 0,
+                         node.declare_parameter('spare_age', SPARE_AGE).value)
     game = GameManager(arm, node.declare_parameter('player', 'X').value, node.get_logger(),
                        publish=lambda snapshot: states.publish(String(data=json.dumps(snapshot))),
                        camera=camera,
                        camera_wait=node.declare_parameter('camera_wait', CAMERA_WAIT).value,
                        camera_moves=node.declare_parameter('camera_moves', True).value,
-                       steady=node.declare_parameter('camera_steady', STEADY).value)
+                       steady=node.declare_parameter('camera_steady', STEADY).value,
+                       spares=spares)
     inbox = queue.Queue()
     waiting = threading.Event()     # set while the game is ready for the next input
 
@@ -528,6 +609,15 @@ def create_node(arm):
         if not camera.update(msg.data):
             node.get_logger().warning(f'Ignored /board_state {msg.data!r}: expected 9 of X, O, ? or space.')
 
+    def on_spare_pieces(msg):
+        try:
+            pieces = json.loads(msg.data)
+        except ValueError:
+            pieces = None
+        if not spares.update(pieces):
+            node.get_logger().warning('Ignored /spare_pieces: expected a JSON list of pieces.',
+                                      throttle_duration_sec=5.0)
+
     def play():
         game.start()
         waiting.set()
@@ -549,6 +639,7 @@ def create_node(arm):
     node.create_subscription(Empty, 'resume', on_resume, 10)
     node.create_subscription(Empty, 'new_game', on_new_game, 10)
     node.create_subscription(String, 'board_state', on_board_state, 10)
+    node.create_subscription(String, 'spare_pieces', on_spare_pieces, 10)
     return node, game, play
 
 

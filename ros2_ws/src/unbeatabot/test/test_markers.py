@@ -252,3 +252,72 @@ def test_a_learned_board_reads_like_the_measured_one():
     assert learned.x_height == 0.025 and learned.o_height == LAYOUT.o_height
     tokens = {1: (30, 0), 5: (20, 30), 9: (21, -70)}
     assert read_board(detect(scene(tokens)), learned) == read_board(detect(scene(tokens)), LAYOUT) == 'O   X   X'
+
+
+def pinhole(centre, target=(0.35, 0.0, 0.0), focal=900.0):
+    """project(point) -> pixel for a camera at `centre` looking at `target`: an angled tripod view."""
+    centre, target = np.array(centre, float), np.array(target, float)
+    forward = (target - centre) / np.linalg.norm(target - centre)
+    right = np.cross(forward, [0.0, 0.0, 1.0])
+    right /= np.linalg.norm(right)
+    down = np.cross(forward, right)
+    r = np.array([right, down, forward])
+    k = np.array([[focal, 0, 640], [0, focal, 360], [0, 0, 1.0]])
+    camera = k @ np.hstack([r, (-r @ centre).reshape(3, 1)])
+
+    def project(p):
+        q = camera @ np.append(np.asarray(p, float), 1.0)
+        return q[:2] / q[2]
+    return project
+
+
+ACROSS_THE_BOARD = (0.95, 0.05, 0.40)      # the tripod: across the board from the arm, low and angled
+TABLE_SPOTS = [(0.20, -0.17), (0.20, 0.17), (0.45, 0.15), (0.45, -0.15), (0.33, 0.0)]
+PIECE_TOPS = [(0.18, -0.26, 0.03), (0.42, -0.26, 0.03), (0.30, 0.27, 0.03)]
+
+
+def angled_calibration(tops=PIECE_TOPS, camera=None):
+    project = pinhole(ACROSS_THE_BOARD)
+    points = [(project((x, y, -0.02)), (x, y, -0.02)) for x, y in TABLE_SPOTS]
+    points += [(project((x, y, z - 0.02)), (x, y, z - 0.02)) for x, y, z in tops]
+    return Calibration.fit_points(points, camera=camera), project
+
+
+def test_touched_piece_tops_find_the_camera_and_fix_raised_markers():
+    calibration, project = angled_calibration()
+    assert calibration.table_z == pytest.approx(-0.02)
+    assert np.linalg.norm(calibration.camera - ACROSS_THE_BOARD) < 0.01
+    top = (0.38, 0.09, 0.01)                                  # a 3 cm piece top somewhere else
+    x, y, _ = calibration.to_arm(project(top), top[2])
+    assert math.hypot(x - top[0], y - top[1]) < 0.001
+    flat = Calibration(calibration.planes).to_arm(project(top), top[2])
+    assert math.hypot(flat[0] - top[0], flat[1] - top[1]) > 0.02       # what an angled camera does without it
+
+
+def test_drop_finds_the_pixel_under_a_raised_marker():
+    calibration, project = angled_calibration()
+    below = calibration.drop(project((0.30, -0.05, 0.01)), 0.03)
+    assert np.allclose(below, project((0.30, -0.05, -0.02)), atol=0.5)
+    assert np.allclose(calibration.to_pixel(0.30, -0.05, 0.01), project((0.30, -0.05, 0.01)), atol=0.5)
+
+
+def test_a_rough_camera_position_still_fixes_most_of_the_error():
+    rough = np.array(ACROSS_THE_BOARD) + (0.05, -0.04, 0.05)
+    calibration, project = angled_calibration(tops=(), camera=rough)
+    top = (0.38, 0.09, 0.01)
+    x, y, _ = calibration.to_arm(project(top), top[2])
+    assert math.hypot(x - top[0], y - top[1]) < 0.003
+
+
+def test_without_piece_tops_or_a_camera_nothing_is_corrected():
+    calibration, _ = angled_calibration(tops=())
+    assert calibration.camera is None and not calibration.corrects_height()
+
+
+def test_the_camera_position_survives_saving(tmp_path):
+    calibration, project = angled_calibration()
+    calibration.save(tmp_path / 'cal.yaml')
+    again = Calibration.load(tmp_path / 'cal.yaml')
+    assert again.corrects_height()
+    pixel = project((0.3, 0.1, 0.01))
+    assert np.allclose(again.to_arm(pixel, 0.01), calibration.to_arm(pixel, 0.01), atol=1e-4)
