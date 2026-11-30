@@ -20,7 +20,7 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration; on Ubunt
 1. Get the latest code:
 
    ```bash
-   cd ~/Unbeatabot && git fetch origin && git checkout main && git pull
+   cd ~/Unbeatabot && git fetch origin && git checkout main && git pull origin main
    ```
 
 2. Add the Kinova packages (gitignored; skip if `ros2_ws/src/kinova_gen3` already exists):

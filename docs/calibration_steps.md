@@ -8,10 +8,10 @@ Background and details: [markers.md](markers.md).
 
 ## 0. Before you start (once)
 
-1. Get this branch in both copies of the repository (the Windows one and the WSL one):
+1. Get the latest main in both copies of the repository (the Windows one and the WSL one):
 
    ```bash
-   git fetch origin && git checkout devyansh/work && git pull
+   git fetch origin && git checkout main && git pull origin main
    ```
 
 2. On Windows, install what the camera half needs:
