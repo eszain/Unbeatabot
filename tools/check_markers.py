@@ -119,7 +119,10 @@ def check_camera(args, layout):
                 break
         if args.image or (seconds and time.monotonic() - start > seconds):
             break
-    cv2.destroyAllWindows()
+    # Headless OpenCV builds do not implement HighGUI cleanup either.  In
+    # report-only mode no window was created, so avoid calling it at all.
+    if not args.no_window:
+        cv2.destroyAllWindows()
 
     print(f'\n{frames} frame(s). A marker is reliable if it was read in at least {GOOD:.0%} of them.\n')
     print(f'{"ID":>4}  {"what":<20} {"read":>6}  result')
