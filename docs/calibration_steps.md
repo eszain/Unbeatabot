@@ -14,6 +14,8 @@ Background and details: [markers.md](markers.md).
    git fetch origin && git checkout main && git pull origin main
    ```
 
+   On a new computer, download it first: `git clone --branch main https://github.com/eszain/Unbeatabot.git`
+
 2. On Windows, install what the camera half needs:
 
    ```powershell

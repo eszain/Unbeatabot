@@ -17,7 +17,16 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration; on Ubunt
 
 **Software (once)**
 
-1. Get the latest code:
+1. Get the code.
+
+   **New computer** (no `~/Unbeatabot` yet): download it from GitHub. This also records GitHub as
+   `origin`, where later pulls come from:
+
+   ```bash
+   cd ~ && git clone --branch main https://github.com/eszain/Unbeatabot.git
+   ```
+
+   **Already have it:** get the latest:
 
    ```bash
    cd ~/Unbeatabot && git fetch origin && git checkout main && git pull origin main
