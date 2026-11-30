@@ -4,7 +4,8 @@ How to calibrate the camera to the arm with the markers, then check that the mar
 the arm can reach them. Written for the lab laptop, where **the camera is on Windows and ROS runs in
 WSL**. On a single Ubuntu machine with both, leave out `--save-view` and `--view` and run each step once.
 
-Background and details: [markers.md](markers.md).
+Background and details: [markers.md](markers.md). On one Ubuntu machine, use
+[calibration_steps_ubuntu.md](calibration_steps_ubuntu.md) instead.
 
 ## 0. Before you start (once)
 

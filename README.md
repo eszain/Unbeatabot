@@ -25,6 +25,8 @@ tools/record_moves.py            save a frame each time the board settles (real 
 docs/arm_tests.md                everything measured on the arm so far
 docs/first_game_ubuntu.md        first run on one Ubuntu machine: set up, calibrate, run
 docs/first_game_windows.md       the same on a Windows laptop with ROS in WSL
+docs/calibration_steps_ubuntu.md calibration step by step on one Ubuntu machine
+docs/calibration_steps.md        calibration step by step on Windows + WSL
 ```
 
 ## Current state (branch `feature/lab-bringup`, 2026-11-27)

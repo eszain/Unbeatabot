@@ -8,7 +8,7 @@ into it: **set up**, **calibrate**, **run**.
 **Every step that moves the arm:** a hand on the e-stop, the space around it clear, and stop at the
 first surprise.
 
-More detail: [calibration_steps.md](calibration_steps.md) (calibration; on Ubuntu leave out `--save-view` and `--view`), [markers.md](markers.md)
+More detail: [calibration_steps_ubuntu.md](calibration_steps_ubuntu.md) (calibration), [markers.md](markers.md)
 (how the markers work), `HANDOFF.md` (arm facts and gotchas).
 
 ---
