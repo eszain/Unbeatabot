@@ -35,15 +35,7 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
    cd ~/Unbeatabot/ros2_ws && rosdep install --from-paths src --ignore-src -y && colcon build --symlink-install
    ```
 
-4. Run the tests, including the ones that need ROS:
-
-   ```bash
-   colcon test --packages-select unbeatabot && colcon test-result --verbose
-   ```
-
-   All should pass. If one fails, stop and fix it first.
-
-5. In **every WSL terminal** from now on:
+4. In **every WSL terminal** from now on:
 
    ```bash
    cd ~/Unbeatabot/ros2_ws && source install/setup.bash && export ROS_DOMAIN_ID=87 ROS_LOCALHOST_ONLY=1 && cd ..
@@ -53,7 +45,7 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
 
 ## Part B: Bring up the real arm
 
-6. Connect the arm by USB and power it on. Check it answers:
+5. Connect the arm by USB and power it on. Check it answers:
 
    ```bash
    ping 192.168.1.10
@@ -62,13 +54,13 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
    If it sagged when powered off (gripper beside the base, near the table), raise it first with a
    slow, supervised move in the Kinova Web App (http://192.168.1.10).
 
-7. Start the driver in **terminal 1** and leave it running:
+6. Start the driver in **terminal 1** and leave it running:
 
    ```bash
    ros2 run kinova_gen3 kinova_gen3_node --ip 192.168.1.10
    ```
 
-8. In **terminal 2**, check you can read the arm, then home it. Always home first: from the folded
+7. In **terminal 2**, check you can read the arm, then home it. Always home first: from the folded
    rest pose, moves are silently refused.
 
    ```bash
@@ -83,7 +75,7 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
 
 ## Part C: Board, markers and camera
 
-9. Set up the table:
+8. Set up the table:
     - **Board:** taped flat, within reach. Square 7 is near the edge of what the arm can reach, so
       keep the sheet about 4 cm closer to the arm than last time.
     - **Square markers (IDs 10 to 18):** in the middle of each square.
@@ -94,7 +86,7 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
       the board.
     - **No loose spare markers** anywhere in view.
 
-10. Get the camera into WSL, so the camera and ROS run in one program. In **Windows PowerShell, as
+9. Get the camera into WSL, so the camera and ROS run in one program. In **Windows PowerShell, as
     administrator**:
 
     ```powershell
@@ -116,9 +108,9 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
     - **`/dev/video0` appears:** use `--camera 0` everywhere below.
     - **Nothing appears:** the WSL kernel has no webcam support. Calibrate in two halves instead
       (the `--save-view` / `--view` steps in [calibration_steps.md](calibration_steps.md)), and play
-      the game by clicking (Part F, option 1) instead of with markers.
+      the game by clicking (Part E, option 1) instead of with markers.
 
-11. Camera check:
+10. Camera check:
 
     ```bash
     python3 tools/check_markers.py camera --camera 0
@@ -131,7 +123,7 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
 
 ## Part D: Calibrate (the arm moves, slowly, under your control)
 
-12. Calibrate:
+11. Calibrate:
 
     ```bash
     python3 tools/check_markers.py calibrate --camera 0
@@ -152,7 +144,7 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
     4. When it asks **"Update calibration.yaml?"**, answer **y**. That is what `arm.py` uses to place
        on squares.
 
-13. Reach check (nothing moves):
+12. Reach check (nothing moves):
 
     ```bash
     python3 tools/check_markers.py reach --camera 0
@@ -160,42 +152,20 @@ More detail: [calibration_steps.md](calibration_steps.md) (calibration), [marker
 
     All 9 squares and the pieces beside the board should be **OK**. Move anything that isn't.
 
-14. Hover test (moves the arm):
+13. Hover test (moves the arm):
 
     ```bash
     python3 tools/check_markers.py move --camera 0
     ```
 
     Type **yes**. The arm goes home, then hovers 10 cm above each marker. Look from above and answer
-    whether it is centred. If it is more than about 5 mm off, redo step 12.
+    whether it is centred. If it is more than about 5 mm off, redo step 11.
 
 ---
 
-## Part E: One pick and place by hand
+## Part E: The first game
 
-15. The last check before a game. In terminal 2:
-
-    ```bash
-    python3
-    ```
-
-    ```python
-    import rclpy; rclpy.init()
-    from unbeatabot.arm import Arm
-    arm = Arm(); arm.park()
-    arm.pick_at('O', x, y, -0.02, 0.0)   # x, y: one O from the reach printout
-    arm.place('O', 5); arm.park()
-    ```
-
-    - **The O lands in the middle of square 5:** go on.
-    - **It lands off-centre:** redo the calibration (step 12).
-    - **The grip misses:** tune `grasp_height` in `config/grasp.yaml`. The O value is still a guess.
-
----
-
-## Part F: The first game
-
-**Stop the driver from step 7 first** (Ctrl-C): the launch file starts its own.
+**Stop the driver from step 6 first** (Ctrl-C): the launch file starts its own.
 
 **Option 1: click to play (no camera needed).** The robot takes its pieces from the taught tray
 spots, so put 4 O pieces on them first.
@@ -237,7 +207,8 @@ ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers camera:=0
 
 ## What to expect the first time
 
-- The O's grasp height may need tuning (step 15).
+- If a grip misses or a piece lands off-centre, tune `grasp_height` in `config/grasp.yaml`, or redo
+  the calibration (step 11).
 - The first time the robot picks an X, watch that the fingers close across the flat ends of the
   cross, not into the notches.
 - Whatever goes wrong, write it down. Those notes are the next fixes.
