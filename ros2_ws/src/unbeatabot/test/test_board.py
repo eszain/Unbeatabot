@@ -31,6 +31,6 @@ def test_shipped_config_loads():
     cal = load_yaml(os.path.join(CONFIG, 'calibration.yaml'))
     centres = square_centres(cal['corner_1'], cal['corner_3'], cal['corner_7'], cal['square_size'])
     assert sorted(centres) == list(range(1, 10))
-    assert len(cal['tray']) >= 5
+    assert len(cal['tray']) >= 4      # the robot plays O, so 4 tokens; playing X would need a 5th spot
     grasp = load_yaml(os.path.join(CONFIG, 'grasp.yaml'))
     assert {'approach_height', 'gripper_open', 'gripper_closed', 'X', 'O'} <= set(grasp)

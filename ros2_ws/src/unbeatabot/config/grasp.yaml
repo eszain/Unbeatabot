@@ -14,4 +14,5 @@ X:
   wrist_angles: [175.0, -95.0, -5.0, 85.0]
 O:
   grasp_height: 0.02        # not tried yet
-  wrist_angles: [90.0]      # the O is round, so any angle works
+  # Round, but the fingers must close across the tray row (along y), or opening them hits the next token.
+  wrist_angles: [85.0, -95.0]
