@@ -1,22 +1,18 @@
-// Root layout from Animate UI's apps/v2/app/layout.tsx (MIT + Commons Clause, see LICENSE-animate-ui.md),
-// without the docs site's content source, search dialog and changelog script.
+// Based on Animate UI's apps/v2/app/layout.tsx (MIT + Commons Clause, see LICENSE-animate-ui.md).
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import type { Metadata } from 'next';
 import { Outfit } from 'next/font/google';
 
 import { Toaster } from '@/components/ui/sonner';
-import { siteIcons } from '@/lib/vue';
 
 import './global.css';
 
 export const metadata: Metadata = {
   title: {
-    template: '%s - Animate UI',
-    default: 'Animate UI - Animated primitives for React',
+    template: '%s - Unbeatabot',
+    default: 'Unbeatabot',
   },
-  description:
-    'Animated drop-in primitives for Radix UI, Base UI and React Aria, built with Motion. Swap the import and your shadcn/ui components animate.',
-  icons: siteIcons(),
+  description: 'A Kinova robot arm that plays tic-tac-toe with you and never loses. An EECS 4421 project.',
 };
 
 const outfit = Outfit({ subsets: ['latin'] });

@@ -1,66 +1,25 @@
 import type { Metadata } from 'next';
-import { AISection } from '@/components/home/ai-section';
-import { Orbit } from '@/components/home/orbit';
-import { HomeFooter } from '@/components/home/home-footer';
-import { appName, gitConfig, siteUrl } from '@/lib/shared';
 
-const title = 'Animate UI - Animated primitives for React';
+import { GoodToKnow } from '@/components/home/good-to-know';
+import { Hero } from '@/components/home/hero';
+import { HowItWorks } from '@/components/home/how-it-works';
+import { appName, tagline } from '@/lib/shared';
+
 const description =
-  'Animated drop-in primitives for Radix UI, Base UI and React Aria, built with Motion. Swap the import and your shadcn/ui components animate.';
-const image = {
-  url: '/og-image.png?v=2',
-  width: 2400,
-  height: 1260,
-  alt: 'Animate UI, animate-ui.com, over a grid of animated components',
-};
+  'A Kinova robot arm that plays tic-tac-toe with you and never loses. A camera reads the board, the arm places its own pieces. An EECS 4421 project.';
 
 export const metadata: Metadata = {
-  title: { absolute: title },
+  title: { absolute: `${appName}: ${tagline}` },
   description,
   alternates: { canonical: '/' },
-  openGraph: {
-    type: 'website',
-    url: '/',
-    siteName: appName,
-    title,
-    description,
-    images: [image],
-    locale: 'en_US',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    site: '@animate_ui',
-    title,
-    description,
-    images: [image],
-  },
-};
-
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'SoftwareSourceCode',
-  name: appName,
-  description,
-  url: siteUrl,
-  codeRepository: `https://github.com/${gitConfig.user}/${gitConfig.repo}`,
-  programmingLanguage: ['TypeScript', 'React'],
-  license: `https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/LICENSE.md`,
 };
 
 export default function HomePage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
-        }}
-      />
-      <Orbit />
-      <AISection />
-
-      <HomeFooter />
+      <Hero />
+      <HowItWorks />
+      <GoodToKnow />
     </>
   );
 }
