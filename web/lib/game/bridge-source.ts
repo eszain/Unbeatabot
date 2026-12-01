@@ -2,6 +2,12 @@
 import {
   NO_STATUS,
   type Calibration,
+  type CalibrationFinishRequest,
+  type CalibrationFinishResult,
+  type CalibrationRecordRequest,
+  type CalibrationSession,
+  type CalibrationSkipRequest,
+  type CalibrationStartRequest,
   type GameSource,
   type GameState,
   type Status,
@@ -96,12 +102,43 @@ export class BridgeSource implements GameSource {
     return (await response.json()) as Calibration;
   }
 
+  startCalibration(options: CalibrationStartRequest = {}): Promise<CalibrationSession> {
+    return this.postJson<CalibrationSession>('/api/calibration/start', options);
+  }
+
+  recordCalibration(options: CalibrationRecordRequest = {}): Promise<CalibrationSession> {
+    return this.postJson<CalibrationSession>('/api/calibration/record', options);
+  }
+
+  skipCalibration(options: CalibrationSkipRequest = {}): Promise<CalibrationSession> {
+    return this.postJson<CalibrationSession>('/api/calibration/skip', options);
+  }
+
+  finishCalibration(options: CalibrationFinishRequest = {}): Promise<CalibrationFinishResult> {
+    return this.postJson<CalibrationFinishResult>('/api/calibration/finish', options);
+  }
+
   private async post(path: string, body: object = {}) {
+    await this.postJson(path, body);
+  }
+
+  private async postJson<T = unknown>(path: string, body: object = {}): Promise<T> {
     const response = await fetch(`${this.base}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (!response.ok) throw new Error(((await response.json()) as { error?: string }).error ?? `HTTP ${response.status}`);
+    const text = await response.text();
+    let payload: unknown = {};
+    try {
+      payload = text ? JSON.parse(text) : {};
+    } catch {
+      payload = {};
+    }
+    if (!response.ok) {
+      const error = (payload as { error?: string })?.error;
+      throw new Error(error ?? `HTTP ${response.status}`);
+    }
+    return payload as T;
   }
 }

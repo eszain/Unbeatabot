@@ -8,6 +8,10 @@ import {
   EMPTY_STATE,
   NO_STATUS,
   type Calibration,
+  type CalibrationFinishRequest,
+  type CalibrationRecordRequest,
+  type CalibrationSkipRequest,
+  type CalibrationStartRequest,
   type GameSource,
   type GameState,
   type Status,
@@ -77,6 +81,35 @@ export function useGame() {
     }
   }, []);
 
+  const requireSource = useCallback(() => {
+    if (!source.current) throw new Error('Not connected to the robot bridge or demo.');
+    return source.current;
+  }, []);
+
+  const startCalibration = useCallback(
+    (options?: CalibrationStartRequest) => requireSource().startCalibration(options),
+    [requireSource],
+  );
+
+  const recordCalibration = useCallback(
+    (options?: CalibrationRecordRequest) => requireSource().recordCalibration(options),
+    [requireSource],
+  );
+
+  const skipCalibration = useCallback(
+    (options?: CalibrationSkipRequest) => requireSource().skipCalibration(options),
+    [requireSource],
+  );
+
+  const finishCalibration = useCallback(
+    async (options?: CalibrationFinishRequest) => {
+      const result = await requireSource().finishCalibration(options);
+      setCalibration(result.calibration);
+      return result;
+    },
+    [requireSource],
+  );
+
   useEffect(() => () => source.current?.disconnect(), []);
 
   return {
@@ -89,6 +122,10 @@ export function useGame() {
     connect,
     disconnect,
     loadCalibration,
+    startCalibration,
+    recordCalibration,
+    skipCalibration,
+    finishCalibration,
     move: (square: number) => attempt((game) => game.playerMove(square)),
     newGame: () => attempt((game) => game.newGame()),
     resume: () => attempt((game) => game.resume()),

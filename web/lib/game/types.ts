@@ -60,6 +60,81 @@ export type Calibration = {
   tray: number;
 };
 
+export type Point3D = [number, number, number];
+
+export type CalibrationStepStatus = 'pending' | 'recorded' | 'skipped';
+
+export type CalibrationStep = {
+  id: number;
+  kind: 'board' | 'piece';
+  role: string;
+  shape?: Shape | null;
+  required: boolean;
+  status: CalibrationStepStatus;
+  xyz?: Point3D | null;
+};
+
+export type CalibrationSession = {
+  sessionId: string;
+  steps: CalibrationStep[];
+  currentIndex: number;
+  boardCount: number;
+  pieceCount: number;
+  recordedBoard: number;
+  recordedPieces: number;
+  minBoard: number;
+  canFinish: boolean;
+  recorded?: { markerId: number; xyz: Point3D };
+};
+
+export type CalibrationStartRequest = {
+  camera?: string;
+  view?: string;
+  markers?: Record<string, [number, number][]>;
+};
+
+export type CalibrationRecordRequest = {
+  markerId?: number;
+  xyz?: Point3D;
+  sessionId?: string;
+};
+
+export type CalibrationSkipRequest = {
+  markerId?: number;
+  sessionId?: string;
+};
+
+export type CalibrationFinishRequest = {
+  cameraAt?: Point3D;
+  updateTeach?: boolean;
+  sessionId?: string;
+};
+
+export type CalibrationRaisedError = {
+  shape: Shape;
+  flatMm: number;
+  fixedMm: number;
+};
+
+export type CalibrationSummary = {
+  squareSize: number;
+  tableZ: number;
+  tableSpreadMm?: number;
+  worstBoardErrorMm?: number | null;
+  worstSquareOffCentreMm?: number;
+  camera?: number[] | null;
+  xHeight?: number | null;
+  oHeight?: number | null;
+  raisedErrorsMm?: CalibrationRaisedError[];
+  warnings?: string[];
+};
+
+export type CalibrationFinishResult = {
+  ok: true;
+  calibration: Calibration;
+  summary: CalibrationSummary;
+};
+
 /** The one thing the page talks to: the real robot through the bridge, or the built-in demo. */
 export interface GameSource {
   /** Connect. Resolves once the first game state has arrived; rejects with a readable reason. */
@@ -71,4 +146,8 @@ export interface GameSource {
   newGame(): Promise<void>;
   resume(): Promise<void>;
   calibration(): Promise<Calibration>;
+  startCalibration(options?: CalibrationStartRequest): Promise<CalibrationSession>;
+  recordCalibration(options?: CalibrationRecordRequest): Promise<CalibrationSession>;
+  skipCalibration(options?: CalibrationSkipRequest): Promise<CalibrationSession>;
+  finishCalibration(options?: CalibrationFinishRequest): Promise<CalibrationFinishResult>;
 }

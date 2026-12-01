@@ -116,7 +116,7 @@ export function CalibrateStep({ api, onContinue }: { api: GameApi; onContinue: (
           <Button onClick={onContinue} disabled={!calibration} className={primaryButton}>
             Use saved calibration
           </Button>
-          <RecalibrateDialog onDone={() => void api.loadCalibration()}>
+          <RecalibrateDialog api={api} onDone={() => void api.loadCalibration()}>
             <Button className={accentButton}>
               <HugeiconsIcon icon={Wrench01Icon} strokeWidth={2} size={16} />
               Recalibrate
