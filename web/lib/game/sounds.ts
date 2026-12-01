@@ -35,6 +35,7 @@ const SOUNDS: Record<Sound, Note[]> = {
 };
 
 let context: AudioContext | null = null;
+let resuming: Promise<void> | null = null;
 let enabled = true;
 let volume = 0.6;
 
@@ -54,29 +55,45 @@ export const soundSettings = {
 };
 
 /** Browsers only start audio after a click: call this from one (it is cheap to call again). */
-export function unlockAudio() {
-  if (typeof window === 'undefined') return;
+export function unlockAudio(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
   const AudioContextClass =
     window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   context ??= new AudioContextClass();
-  if (context.state === 'suspended') void context.resume();
+  if (context.state !== 'suspended') return Promise.resolve();
+  // The first click is allowed to resume audio, but resume() itself is asynchronous.  In a
+  // player win or draw the game-state event can arrive before it settles, so share the pending
+  // promise with playSound instead of losing that final cue.
+  resuming ??= context.resume().catch(() => undefined).then(() => undefined).finally(() => {
+    resuming = null;
+  });
+  return resuming;
 }
 
 export function playSound(sound: Sound) {
-  if (!enabled || volume === 0 || !context || context.state !== 'running') return;
-  const start = context.currentTime + 0.01;
-  for (const note of SOUNDS[sound]) {
-    const oscillator = context.createOscillator();
-    const envelope = context.createGain();
-    const peak = 0.25 * volume * (note.gain ?? 1);
-    oscillator.type = note.type ?? 'sine';
-    oscillator.frequency.setValueAtTime(note.f, start + note.at);
-    if (note.to) oscillator.frequency.exponentialRampToValueAtTime(note.to, start + note.at + note.len);
-    envelope.gain.setValueAtTime(0.0001, start + note.at);
-    envelope.gain.exponentialRampToValueAtTime(peak, start + note.at + 0.012);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.at + note.len);
-    oscillator.connect(envelope).connect(context.destination);
-    oscillator.start(start + note.at);
-    oscillator.stop(start + note.at + note.len + 0.02);
+  if (!enabled || volume === 0 || !context) return;
+  const audio = context;
+  const play = () => {
+    if (!enabled || volume === 0 || audio.state !== 'running') return;
+    const start = audio.currentTime + 0.01;
+    for (const note of SOUNDS[sound]) {
+      const oscillator = audio.createOscillator();
+      const envelope = audio.createGain();
+      const peak = 0.25 * volume * (note.gain ?? 1);
+      oscillator.type = note.type ?? 'sine';
+      oscillator.frequency.setValueAtTime(note.f, start + note.at);
+      if (note.to) oscillator.frequency.exponentialRampToValueAtTime(note.to, start + note.at + note.len);
+      envelope.gain.setValueAtTime(0.0001, start + note.at);
+      envelope.gain.exponentialRampToValueAtTime(peak, start + note.at + 0.012);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, start + note.at + note.len);
+      oscillator.connect(envelope).connect(audio.destination);
+      oscillator.start(start + note.at);
+      oscillator.stop(start + note.at + note.len + 0.02);
+    }
+  };
+  if (audio.state === 'suspended') {
+    void unlockAudio().then(play);
+  } else {
+    play();
   }
 }
