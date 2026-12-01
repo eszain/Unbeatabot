@@ -85,7 +85,7 @@ def test_unknown_paths_and_preflight(bridge):
     with pytest.raises(urllib.error.HTTPError) as error:
         urllib.request.urlopen(f'{url}/api/nope', timeout=5)
     assert error.value.code == 404
-    for origin in (ORIGIN, 'https://unbeatabot.vercel.app'):
+    for origin in (ORIGIN, 'https://unbeatabot.vercel.app', 'https://unbeatabot.eszain.me'):
         request = urllib.request.Request(
             f'{url}/api/calibration/start',
             method='OPTIONS',

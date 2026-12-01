@@ -4,7 +4,7 @@
 
 Place your foam piece on the physical board—or click a square in your browser—and Unbeatabot reads the board, computes the optimal move with minimax, picks up its own token, and responds. Because minimax plays optimally from every position, the best result you can achieve is a draw.
 
-- **Live Web App:** [unbeatabot.vercel.app](https://unbeatabot.vercel.app)
+- **Live Web App:** [unbeatabot.eszain.me](https://unbeatabot.eszain.me) (also [unbeatabot.vercel.app](https://unbeatabot.vercel.app))
 - **Play in Browser (Demo & Robot Mode):** [unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)
 - **Documentation:** [unbeatabot.vercel.app/docs](https://unbeatabot.vercel.app/docs)
 
@@ -82,7 +82,7 @@ From PowerShell in the repository root on Windows (opens 6 Windows Terminal tabs
    ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers camera:="http://$WIN_HOST:8765/video" web:=true
    ```
 
-   Then open **[unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)** (or `http://localhost:3000/play`), choose **Real robot**, and connect to `http://localhost:8780`. `web_bridge` enables CORS for `http://localhost:3000`, `http://127.0.0.1:3000`, and `https://unbeatabot.vercel.app`, and replies with `Access-Control-Allow-Private-Network: true` for HTTPS-to-localhost Private Network Access.
+   Then open **[unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)** (or `http://localhost:3000/play`), choose **Real robot**, and connect to `http://localhost:8780`. `web_bridge` enables CORS for `http://localhost:3000`, `http://127.0.0.1:3000`, `https://unbeatabot.vercel.app` and `https://unbeatabot.eszain.me`, and replies with `Access-Control-Allow-Private-Network: true` for HTTPS-to-localhost Private Network Access.
 
 4. **Rehearse without hardware (`fake_arm`):**
 
