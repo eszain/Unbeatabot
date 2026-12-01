@@ -30,7 +30,8 @@ import threading
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-DEFAULT_ORIGINS = ('http://localhost:3000', 'http://127.0.0.1:3000', 'https://unbeatabot.vercel.app')
+DEFAULT_ORIGINS = ('http://localhost:3000', 'http://127.0.0.1:3000', 'https://unbeatabot.vercel.app',
+                   'https://unbeatabot.eszain.me')
 KEEPALIVE = 15.0        # seconds of silence before a comment line keeps the stream open
 MIN_BOARD_TOUCHES = 4
 _CORNER_SQUARES = (1, 3, 9, 7)
