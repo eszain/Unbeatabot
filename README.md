@@ -130,6 +130,29 @@ ros2 run unbeatabot fake_arm                          # serves the arm's service
 ros2 run unbeatabot fake_arm --ros-args -p token_stop:=1.0   # every grasp misses
 ```
 
+## Play in a browser
+
+The browser app lives in [`web/`](web/). It has a complete demo mode, so it can be tried without ROS or hardware:
+
+```bash
+cd web
+pnpm install
+pnpm dev
+```
+
+Open <http://localhost:3000/play>, choose **Demo**, then connect. The page shows the saved board layout,
+the game state, score and sound controls.
+
+For the real robot, start the game and its local HTTP bridge in a WSL terminal after sourcing the workspace:
+
+```bash
+ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers web:=true
+```
+
+Then choose **Real robot** on the play page and connect to `http://localhost:8780`. The bridge accepts
+requests only from the local web app and is not a substitute for the arm's e-stop or operator supervision.
+If the board or camera has moved, recalibrate it first using [the calibration guide](docs/calibration_steps.md).
+
 On the lab arm (from Lab 5): `ros2 run kinova_gen3 kinova_gen3_node --ip 192.168.1.10`.
 
 ## Working on it

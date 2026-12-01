@@ -5,6 +5,7 @@
     ros2 launch unbeatabot unbeatabot.launch.py input:=markers           # the camera reads the markers
     ros2 launch unbeatabot unbeatabot.launch.py input:=camera camera:=1  # no markers: judged by shape
     ros2 launch unbeatabot unbeatabot.launch.py view:=true               # also open the game screen
+    ros2 launch unbeatabot unbeatabot.launch.py web:=true                # also serve the web app's bridge on :8780
 
 With input:=keyboard (the default), enter your moves from a second terminal, because the
 keyboard node reads stdin:
@@ -43,6 +44,8 @@ def generate_launch_description():
                               description='camera device number or stream URL (input:=markers or camera)'),
         DeclareLaunchArgument('view', default_value='false', choices=['true', 'false'],
                               description='true starts the game screen, game_view'),
+        DeclareLaunchArgument('web', default_value='false', choices=['true', 'false'],
+                              description='true starts web_bridge, the HTTP bridge the web app connects to'),
         Node(package='unbeatabot', executable='fake_arm', output='screen',
              condition=IfCondition(fake)),
         # Not a launch_ros Node: that adds --ros-args, which the driver's argument parser rejects.
@@ -58,4 +61,6 @@ def generate_launch_description():
              parameters=[{'camera': camera}], condition=IfCondition(use_markers)),
         Node(package='unbeatabot', executable='game_view', output='screen',
              condition=IfCondition(LaunchConfiguration('view'))),
+        Node(package='unbeatabot', executable='web_bridge', output='screen',
+             condition=IfCondition(LaunchConfiguration('web'))),
     ])

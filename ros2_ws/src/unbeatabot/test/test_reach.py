@@ -14,8 +14,14 @@ REACH_CSV = os.path.join(HERE, '..', '..', '..', '..', 'docs', 'reach_pointing_d
 CONFIG = os.path.join(HERE, '..', 'config')
 
 
-# Taught spots the arm's own IK confirmed exactly, where the 5 cm grid is too coarse to say (2026-11-30).
-IK_CHECKED = {(0.42, -0.26, 0.0), (0.42, -0.26, 0.06)}
+# Taught spots confirmed by the arm's IK or real-arm moves where the 5 cm grid is too coarse (2026-11-30).
+IK_CHECKED = {
+    (0.42, -0.26, 0.0),
+    (0.42, -0.26, 0.06),
+    (0.42, -0.26, 0.078),
+    (0.461, -0.105, 0.078),
+    (0.459, 0.118, 0.078),
+}
 
 
 def load_reach(path=REACH_CSV):

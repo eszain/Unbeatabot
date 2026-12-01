@@ -6,7 +6,7 @@ package_name = 'unbeatabot'
 
 # Every node is declared here up front so feature branches never edit this file.
 # A node whose module does not exist yet fails only when you run it.
-nodes = ['game_manager', 'keyboard_input', 'camera_input', 'marker_input', 'teach', 'fake_arm', 'game_view']
+nodes = ['game_manager', 'keyboard_input', 'camera_input', 'marker_input', 'teach', 'fake_arm', 'game_view', 'web_bridge']
 
 setup(
     name=package_name,
