@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 import { GoodToKnow } from '@/components/home/good-to-know';
 import { Hero } from '@/components/home/hero';
-import { HowItWorks } from '@/components/home/how-it-works';
+import { FinalCta, Overview, TheArm, TheBrain, TheEyes, TheGame, TurnByTurn } from '@/components/home/sections';
 import { appName, tagline } from '@/lib/shared';
 
 const description =
@@ -18,8 +18,14 @@ export default function HomePage() {
   return (
     <>
       <Hero />
-      <HowItWorks />
+      <Overview />
+      <TheGame />
+      <TheBrain />
+      <TheEyes />
+      <TheArm />
+      <TurnByTurn />
       <GoodToKnow />
+      <FinalCta />
     </>
   );
 }

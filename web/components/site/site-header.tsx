@@ -1,6 +1,6 @@
 'use client';
 
-import { GithubIcon, StarIcon } from '@hugeicons/core-free-icons';
+import { GithubIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { cn } from 'cn';
 import { motion } from 'motion/react';
@@ -9,12 +9,6 @@ import { usePathname } from 'next/navigation';
 
 import { Logo } from '@/components/site/logo';
 import { iconButton, ThemeToggle } from '@/components/site/theme-toggle';
-import {
-  GitHubStarsButton,
-  GitHubStarsButtonIcon,
-  GitHubStarsButtonNumber,
-  GitHubStarsButtonParticles,
-} from '@/registry/buttons/github-stars';
 import { gitConfig } from '@/lib/shared';
 
 const LINKS = [
@@ -25,42 +19,7 @@ const LINKS = [
 
 const repoUrl = `https://github.com/${gitConfig.user}/${gitConfig.repo}`;
 
-function Stars({ stars }: { stars: number }) {
-  return (
-    <GitHubStarsButton
-      value={stars}
-      asChild
-      variant={null}
-      size={null}
-      className="group inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-    >
-      <a href={repoUrl} target="_blank" rel="noreferrer noopener" aria-label={`GitHub, ${stars} stars`}>
-        <HugeiconsIcon icon={GithubIcon} strokeWidth={2} size={18} className="size-[18px]" />
-        <GitHubStarsButtonNumber className="tabular-nums" />
-        <GitHubStarsButtonParticles className="text-yellow-500">
-          <GitHubStarsButtonIcon
-            icon={Star}
-            className="size-4 fill-neutral-300 stroke-neutral-300 dark:fill-neutral-700 dark:stroke-neutral-700"
-            color="var(--color-yellow-500)"
-          />
-        </GitHubStarsButtonParticles>
-      </a>
-    </GitHubStarsButton>
-  );
-}
-
-function Star(props: Omit<React.ComponentProps<typeof HugeiconsIcon>, 'icon'>) {
-  return (
-    <HugeiconsIcon
-      icon={StarIcon}
-      strokeWidth={2}
-      {...props}
-      className={cn('[&_path]:[stroke:inherit]', props.className)}
-    />
-  );
-}
-
-export function SiteHeader({ stars }: { stars?: number }) {
+export function SiteHeader() {
   const pathname = usePathname();
   return (
     <header className="fixed inset-x-0 top-0 z-[70] h-20 bg-background/80 backdrop-blur-md">
@@ -86,13 +45,9 @@ export function SiteHeader({ stars }: { stars?: number }) {
               </Link>
             ))}
           </nav>
-          {stars === undefined ? (
-            <a href={repoUrl} rel="noreferrer noopener" target="_blank" aria-label="GitHub" className={iconButton}>
-              <HugeiconsIcon icon={GithubIcon} strokeWidth={2} size={18} />
+          <a href={repoUrl} rel="noreferrer noopener" target="_blank" aria-label="GitHub" className={iconButton}>
+            <HugeiconsIcon icon={GithubIcon} strokeWidth={2} size={18} />
             </a>
-          ) : (
-            <Stars stars={stars} />
-          )}
           <ThemeToggle />
         </div>
       </div>
