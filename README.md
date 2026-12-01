@@ -1,138 +1,34 @@
 # Unbeatabot
 
-A Kinova Gen3 Lite arm that plays tic-tac-toe against a person on a real board (EECS 4421 project).
-The player places a piece and enters the square. The robot then picks its move with minimax, takes one of its foam tokens from a tray, and places it on that square.
+**An unbeatable Tic-Tac-Toe robot arm powered by a Kinova Gen3 Lite, OpenCV ArUco vision, ROS 2 Jazzy, and a live Next.js web app.**
 
-## Layout
+Place your foam piece on the physical board—or click a square in your browser—and Unbeatabot reads the board, computes the optimal move with minimax, picks up its own token, and responds. Because minimax plays optimally from every position, the best result you can achieve is a draw.
 
-```
-ros2_ws/src/unbeatabot/          ROS 2 Jazzy package (ament_python)
-  unbeatabot/game.py             board rules and minimax (plain Python)
-  unbeatabot/board.py            square centres from the three taught corners (plain Python)
-  unbeatabot/arm.py              pick / place / park on the arm (interface, issue: pick-and-place)
-  unbeatabot/fake_arm.py         stand-in for the arm's services, for working at home
-  unbeatabot/vision.py           find the board, read the new piece, X or O (plain OpenCV)
-  unbeatabot/camera_input.py     camera node: publishes the player's move on /player_move
-  unbeatabot/markers.py          read the board and pieces from ArUco markers; camera-to-arm calibration
-  unbeatabot/marker_input.py     marker node: publishes /board_state and the robot's /spare_pieces
-  unbeatabot/game_view.py        the game screen: shows /game_state, play by clicking
-  config/calibration.yaml        board corners and tray spots (taught on the real arm)
-  config/grasp.yaml              heights, gripper values, wrist angles (tuned on the real arm)
-  test/                          pytest tests, run by CI on every pull request
-tools/arm_cli.py                 drive the real arm by hand, one guarded command at a time
-tools/snap.py                    one camera frame, plus a copy with the squares numbered
-tools/record_moves.py            save a frame each time the board settles (real test photos)
-docs/arm_tests.md                everything measured on the arm so far
-```
+- **Live Web App:** [unbeatabot.vercel.app](https://unbeatabot.vercel.app)
+- **Play in Browser (Demo & Robot Mode):** [unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)
+- **Documentation:** [unbeatabot.vercel.app/docs](https://unbeatabot.vercel.app/docs)
 
-## Current state (branch `feature/lab-bringup`, 2026-11-27)
+---
 
-**Done in the lab:** the arm picked a foam X from beside the board and placed it on square 5, driven by hand with `tools/arm_cli.py`. `vision.py` reads the real board and told all 9 real tokens apart (X or O) in a still photo. Everything else in the game loop has only run against `fake_arm` so far.
+## Screenshots
 
-### Lab setup
+| Landing Page (`/`) | Interactive Play (`/play`) |
+|---|---|
+| ![Unbeatabot landing page](docs/images/home.png) | ![Unbeatabot play board](docs/images/play.png) |
 
-- **Board:** a white sheet taped flat, split into thirds by pen lines that run to its edges. The sheet's edge is the board's edge.
-- **Camera:** Microsoft LifeCam Studio on a tripod, facing the arm across the board.
-  - **Square numbering:** square 1 is the top-left square in the camera picture, next to the arm on the O side. The numbering follows the camera, so if the camera moves, check it again with `tools/snap.py`.
-  - **Settings:** manual focus 15 with autofocus off, because autofocus hunts on the plain white sheet. Compressed (MJPG) 1280x720, because uncompressed video comes out black on the laptop's USB.
-  - **Device number:** on the Windows laptop it is device 1 (0 is the built-in webcam). Plug it straight into the laptop. After being moved it once stopped opening until it was replugged.
-- **Tokens:** black foam, thick and soft. The X is a cross and the O a disc. In the photos they lean into the next square because they are tall, and `vision.py` allows for that. Right now the O's sit on the arm's -y side of the board and the X's on its +y side.
+| Interactive Calibration (`/play` → Calibration) | Documentation (`/docs`) |
+|---|---|
+| ![Interactive marker calibration dialog](docs/images/calibration.png) | ![Unbeatabot documentation site](docs/images/docs.png) |
 
-### Arm facts measured (base frame, metres)
+---
 
-- **Axes:** +x runs from the base across the board toward the camera, and +y toward the X side.
-- **Pointing down:** `tool x y z 180 0 yaw`. At yaw 175 the fingers close along x; at yaw -95 they close along y.
-- **Heights:** the table is at tool z **-0.02**; at z 0.06 the fingertips are 8 cm above the paper. Grasp and drop at tool z **0.00**, which is 2 cm above the table.
-- **Board:** centre (square 5) at about **(0.343, 0.00)**, squares about 10 cm. This was estimated from the camera and one point checked by eye, so it is good to about 2 cm and is **not taught**.
-- **Token picked:** the X was taken from **(0.338, 0.291)**.
-- **Gripper:**
-  - Open is 0.0, which reads 0.004.
-  - Closing (1.0) on the X stopped at **0.90** and held through the carry.
-  - Closing on nothing reads 0.997, so above 0.95 means a missed grasp.
-  - The fingers must close **across the flat ends of the X's arms**. A first try turned 45 degrees, into the notches between the arms, and closed on nothing.
-- **Accuracy:** every `/set_tool` ended within 2.5 mm of its target. Home from the folded rest pose takes about 5 s.
+## Quick Start
 
-`config/grasp.yaml` holds these gripper and X values. `config/calibration.yaml` holds the estimated board (marked as not taught); its tray spots are still placeholders.
+### 1. Play Online (Zero Hardware Required)
 
-### Driving the arm by hand (lab laptop)
+Open **[unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)**, select **Demo**, and click **Connect**. Demo Mode runs the exact same minimax AI, board state machine, sample lab calibration, interactive calibration walkthrough, and synthesized turn/outcome sounds directly in your browser.
 
-Keep a hand on the e-stop for every move.
-
-```bash
-ros2 run kinova_gen3 kinova_gen3_node --ip 192.168.1.10          # terminal 1
-python3 tools/arm_cli.py home                                   # terminal 2, always first from rest
-python3 tools/arm_cli.py tool 0.338 0.291 0.12 180 0 -95        # above the X, fingers across its arms
-python3 tools/arm_cli.py grip 0.0                               # open
-KFLOOR=-0.005 python3 tools/arm_cli.py tool 0.338 0.291 0.00 180 0 -95   # down to grasp height
-python3 tools/arm_cli.py grip 1.0                               # close: ~0.90 holding, ~0.997 missed
-python3 tools/arm_cli.py tool 0.338 0.291 0.15 180 0 -95        # lift
-python3 tools/arm_cli.py tool 0.343 -0.001 0.15 180 0 -95       # over square 5
-KFLOOR=0.005 python3 tools/arm_cli.py tool 0.343 -0.001 0.01 180 0 -95   # lower
-python3 tools/arm_cli.py grip 0.0                               # let go, then lift and `home`
-```
-
-### Next
-
-1. **Teach the board:** run `ros2 run unbeatabot teach` with the board's corners and the robot's token spots (the tray), then replace the estimates in `calibration.yaml`.
-2. **Try an O:** the O is wider, so check that it fits the open gripper and set its `grasp_height`.
-3. **Run `arm.py` on the real arm** for a pick and a place, then a full game with `keyboard_input`.
-4. **Real camera tests:**
-   - Record real moves with `tools/record_moves.py` into `test/images/real/`. The vision test so far has only seen synthetic before/after pairs.
-   - Then run `camera_input` in place of `keyboard_input`.
-
-## How the parts talk
-
-| From | To | How |
-|---|---|---|
-| keyboard or camera input node | game manager | topic `/player_move`, `std_msgs/msg/Int8`, square 1–9 |
-| game manager | arm | `Arm().pick(shape, spot)`, `place(shape, square)`, `park()` in `arm.py` |
-| `arm.py` | real arm or `fake_arm` | services `/set_tool`, `/get_tool`, `/set_gripper`, `/get_gripper`, `/home` (`kinova_gen3_interfaces`) |
-| game manager | game view, anyone | topic `/game_state`, `std_msgs/msg/String`, JSON (below), sent on every change |
-| camera input | game manager, game view | topic `/board_state`, `std_msgs/msg/String`, 9 characters, each `X`, `O` or a space (as in `game.py`), sent each time the board settles |
-| marker input (with a marker calibration) | game manager | topic `/spare_pieces`, `std_msgs/msg/String`, JSON list of `{id, shape, x, y, z, angle}`: the pieces standing off the board, in the arm's frame. While it is up, the robot picks from these instead of the tray (`docs/markers.md`) |
-| game view, terminal | game manager | topic `/new_game`, `std_msgs/msg/Empty`: start another game once the board is cleared |
-
-Both input nodes publish the same message, so the game manager never knows which one is running.
-
-`/game_state` is one JSON object. Add keys if you need to; do not rename or remove these:
-
-```json
-{"board": "X O  X   ", "player": "X", "robot": "O", "state": "PLAYER_TURN",
- "robot_target": 5, "message": "Your turn (X): place your token, then enter its square.",
- "result": null, "score": {"player": 0, "robot": 0, "draw": 0}}
-```
-
-`state` is a `State` name from `game_manager.py`. `robot_target` is the square the robot is playing, or null. `result` is null until the game ends, then `"player"`, `"robot"` or `"draw"`. `message` is the line the game manager last logged for the player.
-
-Squares are numbered row by row: 1 2 3 is the first row and 1 4 7 is the first column. Calibration uses the outer corners next to squares 1, 3 and 7, so put a number in each square on the real board and keep that layout for the camera too.
-
-## Setup (Ubuntu 24.04, ROS 2 Jazzy)
-
-```bash
-cd ros2_ws/src
-git clone --depth 1 https://github.com/YorkCFR/kinova /tmp/kinova
-cp -r /tmp/kinova/kinova_ws/src/kinova_gen3_interfaces .      # everyone
-cp -r /tmp/kinova/kinova_ws/src/kinova_gen3 .                 # only on the lab laptop (needs kortex_api)
-cd ..
-rosdep install --from-paths src --ignore-src -y
-colcon build --symlink-install
-source install/setup.bash
-colcon test --packages-select unbeatabot && colcon test-result --verbose
-```
-
-The Kinova packages are gitignored because the YorkCFR repo has no licence.
-The plain-Python modules (`game.py`, `board.py`) can be tested on any OS: `cd ros2_ws/src/unbeatabot && python -m pytest test`.
-
-Without the arm:
-
-```bash
-ros2 run unbeatabot fake_arm                          # serves the arm's services
-ros2 run unbeatabot fake_arm --ros-args -p token_stop:=1.0   # every grasp misses
-```
-
-## Play in a browser
-
-The browser app lives in [`web/`](web/). It has a complete demo mode, so it can be tried without ROS or hardware:
+### 2. Run the Web App Locally
 
 ```bash
 cd web
@@ -140,24 +36,189 @@ pnpm install
 pnpm dev
 ```
 
-Open <http://localhost:3000/play>, choose **Demo**, then connect. The page shows the saved board layout,
-the game state, score and sound controls.
+Open [http://localhost:3000](http://localhost:3000) (`/` landing, `/play` 3-step Connect → Calibration → Play wizard, `/docs` documentation).
 
-For the real robot, start the game and its local HTTP bridge in a WSL terminal after sourcing the workspace:
+### 3. Run with the Kinova Gen3 Lite Robot
 
-```bash
-ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers web:=true
+#### Option A: One-Command Windows + WSL2 Launcher (Recommended)
+
+From PowerShell in the repository root on Windows (opens 6 Windows Terminal tabs: `camera`, `driver`, `markers`, `bridge`, `game`, and `web`):
+
+```powershell
+.\tools\game_terminals.ps1              # default LifeCam index 1 (use -Camera 0 if needed)
+.\tools\game_terminals.ps1 -StopOnly    # stop all Windows + WSL2 processes cleanly
 ```
 
-Then choose **Real robot** on the play page and connect to `http://localhost:8780`. The bridge accepts
-requests only from the local web app and is not a substitute for the arm's e-stop or operator supervision.
-If the board or camera has moved, recalibrate it first using [the calibration guide](docs/calibration_steps.md).
+> **Why `camera_stream.py` instead of `usbipd`?** Attaching the LifeCam directly to WSL2 via `usbipd` drops UVC frames (`V4L2 select() timeout`). `tools/camera_stream.py` captures `MJPG 1280×720` (with manual focus `15`) on Windows and serves it to WSL2 at `http://<windows-host>:8765/video`.
 
-On the lab arm (from Lab 5): `ros2 run kinova_gen3 kinova_gen3_node --ip 192.168.1.10`.
+#### Option B: Manual Launch (Ubuntu 24.04 / WSL2 + ROS 2 Jazzy)
 
-## Working on it
+1. **Install ROS 2 dependencies & build the workspace:**
 
-- One issue per person, one branch per issue, and each issue owns its own files (listed in the issue). Do not edit files another issue owns. Ask in the issue instead.
-- `setup.py` already declares every node (`game_manager`, `keyboard_input`, `camera_input`, `teach`, `fake_arm`, `game_view`) and `package.xml` declares every dependency, so branches should not need to touch either.
-- While the lab bring-up is going on, branch from `feature/lab-bringup` and open your pull request into `feature/lab-bringup`, not `main`. It reaches `main` from there.
-- CI builds the package in a `ros:jazzy` container and runs the tests on every pull request; it must pass before merging. Merge `feature/lab-bringup` into your branch now and then to pick up the latest calibration.
+   ```bash
+   cd ros2_ws/src
+   git clone --depth 1 https://github.com/YorkCFR/kinova /tmp/kinova
+   cp -r /tmp/kinova/kinova_ws/src/kinova_gen3_interfaces .      # required everywhere
+   cp -r /tmp/kinova/kinova_ws/src/kinova_gen3 .                 # lab laptop (needs ~/kortex kortex_api + protobuf==3.20.3)
+   cd ..
+   rosdep install --from-paths src --ignore-src -y
+   colcon build --symlink-install
+   source install/setup.bash
+   ```
+
+   > The Kinova packages are gitignored because the upstream YorkCFR repo carries no license. Plain-Python tests run anywhere via `cd ros2_ws/src/unbeatabot && python -m pytest test`.
+
+2. **Start the camera stream on Windows** (if running ROS in WSL2):
+
+   ```powershell
+   python tools/camera_stream.py --camera 1
+   ```
+
+3. **Launch the robot, ArUco vision, and HTTP/SSE bridge in WSL2/Linux:**
+
+   ```bash
+   export ROS_DOMAIN_ID=87 ROS_LOCALHOST_ONLY=1
+   WIN_HOST=$(ip route show default | awk '{print $3}')
+   ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers camera:="http://$WIN_HOST:8765/video" web:=true
+   ```
+
+   Then open **[unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)** (or `http://localhost:3000/play`), choose **Real robot**, and connect to `http://localhost:8780`. `web_bridge` enables CORS for `http://localhost:3000`, `http://127.0.0.1:3000`, and `https://unbeatabot.vercel.app`, and replies with `Access-Control-Allow-Private-Network: true` for HTTPS-to-localhost Private Network Access.
+
+4. **Rehearse without hardware (`fake_arm`):**
+
+   ```bash
+   ros2 launch unbeatabot unbeatabot.launch.py view:=true web:=true
+   ```
+
+---
+
+## Interactive Calibration & Docs
+
+Whenever the camera, tripod, or board shifts, recalibrate without measuring anything by hand:
+
+- **In the Browser (`/play` → Calibration → Recalibrate):**
+  Steps through detected board corner/square markers and standing piece tops via `POST /api/calibration/{start,record,skip,finish}` on `web_bridge.py`. Jog the gripper with a gamepad or the Kinova Web App to touch ≥ 4 board markers (and optionally 2–4 standing piece tops for camera height/parallax fitting), click **Record `/get_tool`**, and save directly to `config/marker_calibration.yaml` and `config/calibration.yaml`.
+- **In the Terminal (`tools/check_markers.py`):**
+  - `python tools/check_markers.py camera` — verify ≥ 90% detection on board markers.
+  - `python3 tools/check_markers.py calibrate --camera 0` (or `--save-view view.yaml` on Windows + `--view` in WSL) — CLI calibration workflow.
+  - `python3 tools/check_markers.py reach` & `move` — check 5 cm IK reachability (`docs/reach_pointing_down.csv`) and hover 10 cm above each marker before playing.
+- **Full Guides:** Browse the online documentation at **[unbeatabot.vercel.app/docs](https://unbeatabot.vercel.app/docs)** or read the lab notes in [`docs/first_game.md`](docs/first_game.md), [`docs/calibration_steps.md`](docs/calibration_steps.md), [`docs/markers.md`](docs/markers.md), and [`docs/arm_tests.md`](docs/arm_tests.md).
+
+---
+
+## Project Details
+
+### Architecture
+
+Unbeatabot cleanly separates browser UI, ROS 2 orchestration, vision, and arm kinematics:
+
+```text
+Browser (Next.js at unbeatabot.vercel.app / localhost:3000)
+   │  SSE (/api/events) + HTTP POST (/api/player_move, /api/new_game, /api/resume, /api/calibration/*)
+   ▼
+web_bridge.py (:8780)  ◄──►  ROS 2 Jazzy Topics & Services
+                                 ├── marker_input / camera_input / keyboard_input
+                                 ├── game_manager (minimax + state machine)
+                                 └── arm.py (Kinova Gen3 Lite or fake_arm)
+```
+
+- **Web App (`web/`):** Next.js 16 App Router, React 19, Tailwind CSS v4, `@animate-ui/react`, and `fumadocs-ui`.
+- **Bridge (`ros2_ws/src/unbeatabot/unbeatabot/web_bridge.py`):** Python standard-library `ThreadingHTTPServer` streaming `/game_state` and node health over SSE and forwarding browser commands and calibration steps to ROS 2.
+
+### Game AI & State Machine
+
+- **Board & AI (`unbeatabot/game.py`):** Squares are numbered row-by-row: `1 2 3` (nearest the arm, `1` on the `-y`/O side, `3` on the `+y`/X side), `4 5 6` (middle), `7 8 9` (nearest the camera). Human plays `X` (moves first by default; `player:=O` also supported). Minimax scores terminal states as `(1 if winner == me else -1) * (1 + empty_count)`, preferring faster wins and slower losses.
+- **State Machine (`unbeatabot/game_manager.py`):**
+
+| State | Meaning |
+|---|---|
+| `SETUP` | Parks the arm and verifies the board starts empty. |
+| `PLAYER_TURN` | Waits for a `/player_move` command or a steady physical placement (`camera_steady`, default `1.5s`). |
+| `ROBOT_TURN` | Validates board consistency, picks the minimax square, and executes pick-and-place (from `/spare_pieces` if active, otherwise `tray` in `calibration.yaml`). |
+| `PICK_HELP` | Pauses and asks for `/resume` if no reachable token is seen or a grasp misses (`missed_grasp: 0.95`). |
+| `PLACE_HELP` | Pauses and asks for `/resume` if placement fails or the camera cannot confirm the placed piece. |
+| `BOARD_HELP` | Pauses and asks for `/resume` if the camera sees unexpected pieces or missing tokens on the board. |
+| `GAME_OVER` | Scores the outcome (`player`, `robot`, `draw`), returns pieces off-board via `/board_pieces` when active, and waits for `/new_game`. |
+
+### ROS 2 Topics & `/game_state` Contract
+
+| Topic | Type | Direction | Description |
+|---|---|---|---|
+| `/player_move` | `std_msgs/msg/Int8` | Input → `game_manager` | Player move (`1`–`9`). |
+| `/board_state` | `std_msgs/msg/String` | Vision → `game_manager` | 9-character board string (`X`, `O`, `' '`, or `?` for covered). |
+| `/spare_pieces` | `std_msgs/msg/String` | `marker_input` → `game_manager` | JSON list of off-board `{id, shape, x, y, z, angle}` poses in the arm frame. |
+| `/board_pieces` | `std_msgs/msg/String` | `marker_input` → `game_manager` | JSON list of on-board `{id, shape, x, y, z, angle}` poses for end-of-game cleanup. |
+| `/new_game` | `std_msgs/msg/Empty` | UI / CLI → `game_manager` | Resets after `GAME_OVER` once the board is clear. |
+| `/resume` | `std_msgs/msg/Empty` | UI / CLI → `game_manager` | Resumes from `PICK_HELP`, `PLACE_HELP`, or `BOARD_HELP`. |
+| `/game_state` | `std_msgs/msg/String` | `game_manager` → UI / Bridge | Transient-local JSON snapshot published on every state change. |
+
+`/game_state` JSON payload:
+
+```json
+{
+  "board": "X O  X   ",
+  "player": "X",
+  "robot": "O",
+  "state": "PLAYER_TURN",
+  "robot_target": 5,
+  "message": "Your turn (X): place your token, then enter its square.",
+  "result": null,
+  "score": { "player": 0, "robot": 0, "draw": 0 }
+}
+```
+
+### ArUco Markers (`DICT_4X4_50`)
+
+Generate printable A4 marker sheets (`markers/markers.pdf`) with `python3 tools/make_markers.py markers` (print at **100% / Actual Size** and verify the 100 mm ruler):
+
+| Marker IDs | Assignment | Printed Size | Notes |
+|---|---|---|---|
+| `0, 1, 2, 3` | Board corners | 30 mm | Placed outside squares `1`, `3`, `9`, `7`. |
+| `10`–`18` | Squares `1`–`9` | 30 mm | Centered inside each square; covered (`?`) when occupied. |
+| `20`–`29` | `X` tokens | 15 mm | Centered on the 21 mm foam cross hub (`x_height ≈ 0.023 m`). |
+| `30`–`39` | `O` tokens | 30 mm | Centered on the 70 mm O disc top (`o_height ≈ 0.0206 m`). |
+
+Because token markers sit ~2–3 cm above the table, an angled tripod camera introduces perspective parallax. `Calibration` fits the 3D camera lens position from touched piece tops and uses 3D ray projection (`to_arm`, `drop`, `to_pixel`) so elevated pieces are located accurately on the table plane.
+
+### Hardware & Safety Rules
+
+- **Robot:** Kinova Gen3 Lite on USB-Ethernet (`192.168.1.10`; Web App at `http://192.168.1.10`).
+- **E-stop & Clearances:** Keep a hand on the physical e-stop whenever the real arm is powered. Never command `z` below calibrated `table_z` (`-0.0018 m` in `config/calibration.yaml`).
+- **Folded Rest Pose:** Always run `/home` first before sending Cartesian `/set_tool` commands from the folded rest pose (joint 3 near 159° causes `INVALID_PARAM`).
+- **Single Controller Session:** Only one Kortex session can control the arm at once (`SESSION_NOT_IN_CONTROL`); release the Kinova Web App before starting `kinova_gen3_node`.
+- **Grasp & Wrist Kinematics (`config/grasp.yaml`, `unbeatabot/wrist.py`):** `approach_height: 0.08 m`, `travel_height: 0.15 m`, `grasp_height: 0.002 m` (`X` and `O`), `board_angles: [40, 130, -140, -50]` (diagonal clearance inside grid), `off_board_angles: [85, -95]`. `Arm` chooses the minimum-`Δj6` wrist yaw within `|j6| ≤ 148.98°`.
+- **Camera:** Microsoft LifeCam Studio on tripod, `MJPG 1280×720`, autofocus off (`focus: 15`).
+
+### Repository Layout
+
+```text
+ros2_ws/src/unbeatabot/          ROS 2 Jazzy package (ament_python)
+  unbeatabot/
+    game.py                      Board rules and unbeatable minimax AI
+    board.py                     Square centers from taught board corners
+    arm.py                       Pick, place, park, and cleanup motions (Kinova Gen3 Lite)
+    wrist.py                     Continuous wrist yaw & reachability model
+    fake_arm.py                  In-memory / fake arm service server for rehearsal
+    markers.py                   ArUco DICT_4X4_50 detection, 3D ray calibration & parallax fix
+    marker_input.py              ROS node publishing /board_state, /spare_pieces, /board_pieces
+    vision.py / camera_input.py  Shape-based OpenCV board reader (no-marker fallback)
+    game_manager.py              Turn loop, state machine, /game_state publisher
+    web_bridge.py                HTTP/SSE bridge (:8780) + interactive calibration endpoints
+    teach.py / game_view.py      CLI teach tool and local OpenCV game viewer
+  config/                        calibration.yaml, marker_calibration.yaml, grasp.yaml, markers.yaml
+  launch/unbeatabot.launch.py    Unified ROS 2 launch file
+  test/                          pytest unit, integration, reachability, and bridge tests
+web/                             Next.js 16 + React 19 + Animate UI web app & /docs site
+tools/                           game_terminals.ps1, camera_stream.py, check_markers.py, make_markers.py, arm_cli.py
+docs/                            Lab notes, calibration guides, reach CSV, and app screenshots (docs/images/)
+```
+
+---
+
+## Credits & License
+
+Built for **EECS 4421** (Robotics) at York University.
+
+- **Unbeatabot ROS 2 package & tooling:** MIT License ([`ros2_ws/src/unbeatabot/package.xml`](ros2_ws/src/unbeatabot/package.xml)).
+- **Web UI components:** Built with [Animate UI](https://animate-ui.com) (`imskyleen/animate-ui`, `apps/v2`); see [`web/LICENSE-animate-ui.md`](web/LICENSE-animate-ui.md) for license details.
+- **Kinova packages (`kinova_gen3`, `kinova_gen3_interfaces`):** Sourced externally from `YorkCFR/kinova` and intentionally excluded from git.
