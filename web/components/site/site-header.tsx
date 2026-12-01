@@ -19,6 +19,7 @@ import { gitConfig } from '@/lib/shared';
 
 const LINKS = [
   { title: 'How it works', url: '/#how' },
+  { title: 'Docs', url: '/docs' },
   { title: 'Play', url: '/play' },
 ];
 

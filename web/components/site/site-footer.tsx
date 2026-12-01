@@ -13,6 +13,9 @@ export function SiteFooter() {
         .
       </span>
       <span className="flex gap-4">
+        <Link href="/docs" className="hover:text-foreground">
+          Docs
+        </Link>
         <Link href="/play" className="hover:text-foreground">
           Play
         </Link>
