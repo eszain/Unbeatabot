@@ -15,3 +15,6 @@ __pycache__/
 graphify-out/
 .agents/
 .claude/
+
+# Vercel
+.vercel
