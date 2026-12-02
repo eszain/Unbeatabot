@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { Outfit } from 'next/font/google';
 
 import { Toaster } from '@/components/ui/sonner';
+import { TopographyBackground } from '@/registry/backgrounds/topography';
 
 import './global.css';
 
@@ -20,7 +21,12 @@ const outfit = Outfit({ subsets: ['latin'] });
 export default function Layout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={outfit.className} suppressHydrationWarning>
-      <body className="flex min-h-screen flex-col">
+      <body className="flex min-h-screen flex-col overflow-x-clip">
+        <TopographyBackground
+          aria-hidden="true"
+          interactive={false}
+          className="pointer-events-none fixed inset-0 -z-10 text-neutral-400/35 dark:text-neutral-500/30"
+        />
         <RootProvider search={{ enabled: false }}>
           {children}
           <Toaster position="top-center" />
