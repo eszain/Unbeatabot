@@ -81,7 +81,7 @@ export function CodeHeading({ label, title, gradient, intro }: { label: string; 
 /** The notes about a piece of code, in a card. In a row it stretches to the height of the code beside it. */
 function Notes({ eyebrow, notes, columns = false }: { eyebrow?: string; notes: Note[]; columns?: boolean }) {
   return (
-    <div className="flex h-full flex-col gap-6 rounded-3xl border bg-card/60 p-6 backdrop-blur md:p-8">
+    <div className="flex h-full flex-col gap-6 p-2 md:p-4">
       {eyebrow && <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{eyebrow}</div>}
       <ul className={cn('flex flex-1 flex-col justify-between gap-6', columns && 'md:flex-row md:gap-8')}>
         {notes.map((note) => (
