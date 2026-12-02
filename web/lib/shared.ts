@@ -1,6 +1,9 @@
 export const appName = 'Unbeatabot';
 export const tagline = 'The tic-tac-toe robot arm that never loses';
 
+/** The shimmer on a headline's last words: grey, then the text colour, then grey. */
+export const GRADIENT = 'linear-gradient(90deg, var(--muted-foreground) 0%, var(--foreground) 50%, var(--muted-foreground) 100%)';
+
 export const gitConfig = {
   user: 'eszain',
   repo: 'Unbeatabot',

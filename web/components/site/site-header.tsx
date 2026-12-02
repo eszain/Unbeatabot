@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@animate-ui/react/primitives/buttons/button';
 import { GithubIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { cn } from 'cn';
@@ -14,12 +15,9 @@ import { gitConfig } from '@/lib/shared';
 /** The sections of the home page, in order, then the docs. */
 const LINKS = [
   { title: 'Overview', url: '/#how', section: true },
-  { title: 'Game', url: '/#game', section: true },
+  { title: 'Setup', url: '/#setup', section: true },
   { title: 'Brain', url: '/#brain', section: true },
-  { title: 'Camera', url: '/#camera', section: true },
-  { title: 'Arm', url: '/#robot', section: true },
-  { title: 'Reach', url: '/#reach', section: true },
-  { title: 'Moves', url: '/#moves', section: true },
+  { title: 'Turn', url: '/#turn', section: true },
   { title: 'FAQ', url: '/#faq', section: true },
   { title: 'Docs', url: '/docs', section: false },
 ];
@@ -34,7 +32,7 @@ export function SiteHeader() {
       <div className="mx-auto flex h-full max-w-[1200px] items-center gap-3 px-5">
         <Link href="/" aria-label="Unbeatabot home" className="flex items-center">
           {!playing && (
-            <motion.div layoutId="home-logo" transition={{ layout: LOGO_GLIDE }} className="w-[150px] text-foreground">
+            <motion.div layoutId="home-logo" transition={{ layout: LOGO_GLIDE }} className="w-[128px] text-foreground sm:w-[150px]">
               <FullLogo />
             </motion.div>
           )}
@@ -59,6 +57,19 @@ export function SiteHeader() {
                 {link.title}
               </Link>
             ))}
+            <Button asChild>
+              <Link
+                href="/demonstration"
+                aria-current={pathname === '/demonstration' ? 'page' : undefined}
+                className={cn(
+                  'ml-1.5 inline-flex h-8 items-center rounded-full px-3.5 text-sm font-medium transition-colors',
+                  pathname === '/demonstration' ? 'bg-accent text-foreground' : 'bg-foreground text-background hover:bg-foreground/85',
+                )}
+              >
+                <span className="sm:hidden">Demo</span>
+                <span className="hidden sm:inline">Demonstration</span>
+              </Link>
+            </Button>
           </nav>
           <a href={repoUrl} rel="noreferrer noopener" target="_blank" aria-label="GitHub" className={iconButton}>
             <HugeiconsIcon icon={GithubIcon} strokeWidth={2} size={18} />

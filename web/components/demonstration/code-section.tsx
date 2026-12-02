@@ -16,10 +16,9 @@ import {
   CodeBlockLine,
   CodeBlockTitle,
 } from '@/components/ui/code-block';
+import { rise } from '@/components/site/reveal';
 import { useHighlightedCode } from '@/hooks/use-highlighted-code';
-
-const rise = { fade: true, blur: true, slide: { direction: 'up', offset: 28 }, inView: true } as const;
-export const GRADIENT = 'linear-gradient(90deg, var(--muted-foreground) 0%, var(--foreground) 50%, var(--muted-foreground) 100%)';
+import { GRADIENT } from '@/lib/shared';
 
 /**
  * A code block that types itself out when it scrolls into view. Long lines wrap, so it never scrolls
@@ -65,14 +64,14 @@ export function Snippet({
 
 export type Note = { title: string; text: string };
 
-/** The heading of a code section: a small label, a headline with a shimmering end, and an intro. */
+/** The heading of a part of a chapter: a small label, a headline with a shimmering end, and an intro. */
 export function CodeHeading({ label, title, gradient, intro }: { label: string; title: string; gradient: string; intro: string }) {
   return (
     <Effect {...rise} className="flex flex-col items-center text-center">
       <span className="rounded-full bg-accent px-3 py-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
-      <h2 className="mt-5 text-4xl font-semibold tracking-tight text-balance md:text-6xl">
+      <h3 className="mt-5 text-3xl font-semibold tracking-tight text-balance md:text-5xl">
         {title} <GradientText text={gradient} gradient={GRADIENT} />
-      </h2>
+      </h3>
       <p className="mt-5 max-w-[44rem] text-lg text-balance text-muted-foreground">{intro}</p>
     </Effect>
   );
@@ -138,7 +137,7 @@ export function CodeStack({ eyebrow, notes, children }: { eyebrow?: string; note
   );
 }
 
-/** A section: the heading, then its rows. */
+/** A part of a chapter: the heading, then its rows. */
 export function CodeSection({
   id,
   heading,
@@ -149,7 +148,7 @@ export function CodeSection({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="mx-auto mt-36 flex w-full max-w-[1280px] scroll-mt-28 flex-col gap-12 px-5">
+    <section id={id} className="mx-auto mt-32 flex w-full max-w-[1280px] scroll-mt-36 flex-col gap-12 px-5">
       <CodeHeading {...heading} />
       <div className="flex flex-col gap-10">{children}</div>
     </section>
