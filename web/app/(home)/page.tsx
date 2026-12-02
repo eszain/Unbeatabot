@@ -2,9 +2,8 @@ import type { Metadata } from 'next';
 
 import { GoodToKnow } from '@/components/home/good-to-know';
 import { Hero } from '@/components/home/hero';
-import { MovesSection, ReachSection } from '@/components/home/kinematics';
 import { Orbit } from '@/components/home/orbit';
-import { CameraReads, FinalCta, GameLogic, RobotDecides, TheBrain } from '@/components/home/sections';
+import { FinalCta, OneTurn, TheBrain, TheProject, TheSetup } from '@/components/home/sections';
 import { appName, tagline } from '@/lib/shared';
 
 const description =
@@ -21,12 +20,10 @@ export default function HomePage() {
     <>
       <Hero />
       <Orbit />
-      <GameLogic />
+      <TheSetup />
       <TheBrain />
-      <CameraReads />
-      <RobotDecides />
-      <ReachSection />
-      <MovesSection />
+      <OneTurn />
+      <TheProject />
       <GoodToKnow />
       <FinalCta />
     </>

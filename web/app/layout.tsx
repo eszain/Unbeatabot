@@ -20,7 +20,7 @@ const outfit = Outfit({ subsets: ['latin'] });
 
 export default function Layout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={outfit.className} suppressHydrationWarning>
+    <html lang="en" className={`${outfit.className} scroll-smooth`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="flex min-h-screen flex-col overflow-x-clip">
         <GlyphBackground
           aria-hidden="true"
