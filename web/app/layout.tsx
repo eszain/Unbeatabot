@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { Outfit } from 'next/font/google';
 
 import { Toaster } from '@/components/ui/sonner';
-import { TopographyBackground } from '@/registry/backgrounds/topography';
+import { GlyphBackground } from '@/registry/backgrounds/glyph';
 
 import './global.css';
 
@@ -22,10 +22,10 @@ export default function Layout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={outfit.className} suppressHydrationWarning>
       <body className="flex min-h-screen flex-col overflow-x-clip">
-        <TopographyBackground
+        <GlyphBackground
           aria-hidden="true"
           interactive={false}
-          className="pointer-events-none fixed inset-0 -z-10 text-neutral-400/35 dark:text-neutral-500/30"
+          className="pointer-events-none fixed inset-0 -z-10 text-neutral-900 opacity-70 dark:text-white dark:opacity-60"
         />
         <RootProvider search={{ enabled: false }}>
           {children}
