@@ -17,9 +17,6 @@ import { createContext, use, useEffect, useRef, useState, type ComponentType, ty
 
 import { Mark } from '@/components/play/marks';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { Progress } from '@/components/ui/progress';
-import { Slider } from '@/components/ui/slider';
-import { Switch } from '@/components/ui/switch';
 import type { Shape } from '@/lib/game/types';
 import { CheckmarkCircle02 } from '@/registry/hugeicons/checkmark-circle-02';
 import { Clapperboard } from '@/registry/hugeicons/clapperboard';
@@ -128,7 +125,7 @@ function CameraVignette() {
   return (
     <div className="flex flex-col items-center gap-3">
       <div
-        className={`grid grid-cols-5 gap-0.5 rounded-md border-2 p-1 transition-colors duration-500 ${locked ? 'border-emerald-500' : 'border-transparent'}`}
+        className={`grid grid-cols-5 gap-0.5 rounded-md border-2 p-1 transition-colors duration-500 ${locked ? 'border-foreground' : 'border-transparent'}`}
       >
         {MARKER.flat().map((cell, i) => (
           <span key={i} className={`size-4 rounded-[2px] ${cell ? 'bg-foreground' : 'bg-background'}`} />
@@ -139,40 +136,43 @@ function CameraVignette() {
   );
 }
 
-function SoundVignette() {
-  const [on, setOn] = useState(true);
-  const [volume, setVolume] = useState(60);
-  useAutoplay(() => setVolume((v) => (v >= 90 ? 30 : v + 30)), 1100);
+// Calibration: the board's corners 1, 3 and 7 are touched in turn, which fixes the whole board.
+const CORNERS = ['left-0 top-0', 'right-0 top-0', 'bottom-0 left-0'];
+
+function CalibrationVignette() {
+  const [step, setStep] = useState(0);
+  useAutoplay(() => setStep((s) => (s + 1) % (CORNERS.length + 1)), 900);
   return (
-    <div className="flex w-52 flex-col gap-5">
-      <label className="flex items-center gap-3 text-sm">
-        <Switch checked={on} onCheckedChange={setOn} />
-        Sounds
-      </label>
-      <Slider value={[volume]} onValueChange={([v]) => setVolume(v!)} max={100} disabled={!on} aria-label="Volume" />
+    <div className="flex flex-col items-center gap-3">
+      <div className="relative size-24 rounded-sm border">
+        {CORNERS.map((position, i) => (
+          <span
+            key={position}
+            className={`absolute size-3 rounded-full transition-colors duration-300 ${position} -m-1.5 ${step > i ? 'bg-foreground' : 'bg-accent'}`}
+          />
+        ))}
+      </div>
+      <span className="text-xs text-muted-foreground">{step === 0 ? 'Touch corner 1' : step < 3 ? `Touch corner ${step * 2 + 1}` : 'Board located'}</span>
     </div>
   );
 }
 
-const ARM_STEPS = [
-  [14, 'Reaching'],
-  [42, 'Gripping'],
-  [71, 'Carrying'],
-  [100, 'Placed'],
-] as const;
+// The two joint angles the arm works out for each square.
+const JOINTS = [[27, 32], [41, 18], [12, 75], [58, 104]];
 
-function ArmVignette() {
+function JointsVignette() {
   const [step, setStep] = useState(0);
-  useAutoplay(() => setStep((s) => (s + 1) % ARM_STEPS.length), 1000, 100);
+  useAutoplay(() => setStep((s) => (s + 1) % JOINTS.length), 1400);
   return (
-    <div className="flex w-56 flex-col gap-3">
-      <div className="flex justify-between text-sm">
-        <span>{ARM_STEPS[step]![1]}</span>
-        <span className="inline-flex text-muted-foreground tabular-nums">
-          <SlidingNumber number={ARM_STEPS[step]![0]} />%
-        </span>
-      </div>
-      <Progress value={ARM_STEPS[step]![0]} aria-label="Arm progress" />
+    <div className="flex gap-8">
+      {['Joint 1', 'Joint 6'].map((label, i) => (
+        <div key={label} className="text-center">
+          <div className="flex justify-center text-3xl font-semibold tabular-nums">
+            <SlidingNumber number={JOINTS[step]![i]!} />°
+          </div>
+          <div className="mt-0.5 text-xs text-muted-foreground">{label}</div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -210,9 +210,9 @@ function TurnVignette() {
   );
 }
 
+// Two questions, so the open answer fits inside the card.
 const FAQ = [
   ['Who goes first?', 'You do, as X.'],
-  ['Can it lose?', 'Only if a piece is misplaced.'],
   ['Needs a robot?', 'Demo mode does not.'],
 ] as const;
 
@@ -250,7 +250,7 @@ function StatusVignette() {
             <Icon size={16} />
           </AnimateIcon>
           <span className={ready > i ? 'text-foreground' : 'text-muted-foreground'}>{name}</span>
-          <span className="ml-auto flex size-5 items-center justify-center text-emerald-500">
+          <span className="ml-auto flex size-5 items-center justify-center text-foreground">
             {ready > i && <CheckmarkCircle02 size={18} animate />}
           </span>
         </li>
@@ -264,8 +264,8 @@ export const VIGNETTES: { title: string; Vignette: ComponentType }[] = [
   { title: 'Score', Vignette: ScoreVignette },
   { title: 'Minimax', Vignette: MinimaxVignette },
   { title: 'Camera', Vignette: CameraVignette },
-  { title: 'Sounds', Vignette: SoundVignette },
-  { title: 'The arm', Vignette: ArmVignette },
+  { title: 'Calibration', Vignette: CalibrationVignette },
+  { title: 'Joint angles', Vignette: JointsVignette },
   { title: 'One turn', Vignette: TurnVignette },
   { title: 'Good to know', Vignette: FaqVignette },
   { title: 'Connection', Vignette: StatusVignette },

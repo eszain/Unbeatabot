@@ -128,8 +128,8 @@ function PlanView({ x, y, yaw, ok }: { x: number; y: number; yaw: number; ok: bo
       <line x1={bx} y1={by} x2={tx} y2={ty} stroke="currentColor" strokeOpacity={0.35} strokeDasharray="4 4" />
       <circle cx={bx} cy={by} r={7} fill="currentColor" />
       <motion.g animate={{ x: tx, y: ty }} transition={{ type: 'spring', stiffness: 220, damping: 26 }}>
-        <line x1={-dx} y1={-dy} x2={dx} y2={dy} strokeWidth={4} strokeLinecap="round" className={ok ? 'stroke-emerald-500' : 'stroke-amber-500'} />
-        <circle r={5} className={ok ? 'fill-emerald-500' : 'fill-amber-500'} />
+        <line x1={-dx} y1={-dy} x2={dx} y2={dy} strokeWidth={4} strokeLinecap="round" className={ok ? 'stroke-foreground' : 'stroke-muted-foreground'} />
+        <circle r={5} className={ok ? 'fill-foreground' : 'fill-muted-foreground'} />
       </motion.g>
     </svg>
   );
@@ -186,7 +186,7 @@ export function ReachSection() {
                 <Readout label={<>Joint 1 <i className="font-serif">θ</i><sub>1</sub></>} value={base} unit="°" />
                 <Readout label={<>Joint 6 <i className="font-serif">θ</i><sub>6</sub></>} value={wrist} unit="°" />
               </div>
-              <div className={cn('rounded-xl border px-4 py-3 text-sm', ok ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10')}>
+              <div className={cn('rounded-xl border px-4 py-3 text-sm', ok ? 'bg-accent/40' : 'border-dashed text-muted-foreground')}>
                 {wrist === null
                   ? 'Too close to the base: the tool cannot point down there.'
                   : ok
