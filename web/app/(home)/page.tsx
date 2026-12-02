@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 
 import { GoodToKnow } from '@/components/home/good-to-know';
 import { Hero } from '@/components/home/hero';
+import { MovesSection, ReachSection } from '@/components/home/kinematics';
 import { Orbit } from '@/components/home/orbit';
 import { CameraReads, FinalCta, GameLogic, RobotDecides, TheBrain } from '@/components/home/sections';
 import { appName, tagline } from '@/lib/shared';
@@ -24,6 +25,8 @@ export default function HomePage() {
       <TheBrain />
       <CameraReads />
       <RobotDecides />
+      <ReachSection />
+      <MovesSection />
       <GoodToKnow />
       <FinalCta />
     </>

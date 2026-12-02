@@ -29,7 +29,7 @@ const QUESTIONS = [
 
 export function GoodToKnow() {
   return (
-    <section className="mx-auto mt-32 w-full max-w-[720px] px-5">
+    <section id="faq" className="mx-auto mt-32 w-full max-w-[720px] scroll-mt-28 px-5">
       <h2 className="text-center text-3xl font-semibold tracking-tight md:text-4xl">Good to know</h2>
       <Accordion type="single" collapsible defaultValue="item-0" className="mt-8 rounded-2xl border bg-card/40 px-5">
         {QUESTIONS.map(({ q, a }, i) => (

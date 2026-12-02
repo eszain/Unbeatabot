@@ -11,10 +11,17 @@ import { FullLogo, LOGO_GLIDE, useIntroPlaying } from '@/components/home/intro';
 import { iconButton, ThemeToggle } from '@/components/site/theme-toggle';
 import { gitConfig } from '@/lib/shared';
 
+/** The sections of the home page, in order, then the docs. */
 const LINKS = [
-  { title: 'How it works', url: '/#how' },
-  { title: 'Docs', url: '/docs' },
-  { title: 'Play', url: '/play' },
+  { title: 'Overview', url: '/#how', section: true },
+  { title: 'Game', url: '/#game', section: true },
+  { title: 'Brain', url: '/#brain', section: true },
+  { title: 'Camera', url: '/#camera', section: true },
+  { title: 'Arm', url: '/#robot', section: true },
+  { title: 'Reach', url: '/#reach', section: true },
+  { title: 'Moves', url: '/#moves', section: true },
+  { title: 'FAQ', url: '/#faq', section: true },
+  { title: 'Docs', url: '/docs', section: false },
 ];
 
 const repoUrl = `https://github.com/${gitConfig.user}/${gitConfig.repo}`;
@@ -44,9 +51,9 @@ export function SiteHeader() {
                 key={link.url}
                 href={link.url}
                 className={cn(
-                  'inline-flex h-8 items-center rounded-md px-3 text-sm transition-colors hover:text-foreground',
+                  'inline-flex h-8 items-center rounded-md px-2.5 text-sm transition-colors hover:text-foreground',
                   pathname === link.url ? 'text-foreground' : 'text-muted-foreground',
-                  link.url === '/#how' && 'hidden sm:inline-flex',
+                  link.section && 'hidden lg:inline-flex',
                 )}
               >
                 {link.title}
