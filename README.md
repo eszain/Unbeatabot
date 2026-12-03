@@ -21,25 +21,11 @@
   Powered by a Kinova Gen3 Lite, OpenCV ArUco vision, ROS 2 Jazzy, and a live Next.js web app. Place a foam piece on the physical board—or click a square in your browser—and Unbeatabot reads the board, computes the optimal move with minimax, and responds.
 </p>
 
----
-
-## Screenshots
-
-### Landing Page (`/`)
-
 ![Unbeatabot landing page](docs/images/home.png)
 
-### Interactive Play (`/play`)
-
-![Unbeatabot play board](docs/images/play.png)
-
-### Interactive Calibration (`/play` → Calibration)
-
-![Interactive marker calibration dialog](docs/images/calibration.png)
-
-### Documentation (`/docs`)
-
-![Unbeatabot documentation site](docs/images/docs.png)
+- **See:** An overhead LifeCam Studio reads ArUco markers on the board and foam pieces, correcting for 3D camera parallax so elevated tokens map accurately to the table.
+- **Decide:** Memoized minimax evaluates every line of play (`0` losses across all `642` games) and enforces turn order, board verification, and help recovery states.
+- **Act:** Closed-form wrist kinematics and a verified pick-and-place loop drive the Kinova Gen3 Lite—or swap in `fake_arm` for offline rehearsal with one launch flag.
 
 ---
 
@@ -48,6 +34,8 @@
 ### 1. Play Online (Zero Hardware Required)
 
 Open **[unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play)**, select **Demo**, and click **Connect**. Demo Mode runs the exact same minimax AI, board state machine, sample lab calibration, interactive calibration walkthrough, and synthesized turn/outcome sounds directly in your browser.
+
+![Unbeatabot play board](docs/images/play.png)
 
 ### 2. Run the Web App Locally
 
@@ -113,9 +101,11 @@ From PowerShell in the repository root on Windows (opens 6 Windows Terminal tabs
 
 ---
 
-## Interactive Calibration & Docs
+## Interactive Calibration
 
 Whenever the camera, tripod, or board shifts, recalibrate without measuring anything by hand:
+
+![Interactive marker calibration dialog](docs/images/calibration.png)
 
 - **In the Browser (`/play` → Calibration → Recalibrate):**
   Steps through detected board corner/square markers and standing piece tops via `POST /api/calibration/{start,record,skip,finish}` on `web_bridge.py`. Jog the gripper with a gamepad or the Kinova Web App to touch ≥ 4 board markers (and optionally 2–4 standing piece tops for camera height/parallax fitting), click **Record `/get_tool`**, and save directly to `config/marker_calibration.yaml` and `config/calibration.yaml`.
@@ -123,7 +113,16 @@ Whenever the camera, tripod, or board shifts, recalibrate without measuring anyt
   - `python tools/check_markers.py camera` — verify ≥ 90% detection on board markers.
   - `python3 tools/check_markers.py calibrate --camera 0` (or `--save-view view.yaml` on Windows + `--view` in WSL) — CLI calibration workflow.
   - `python3 tools/check_markers.py reach` & `move` — check 5 cm IK reachability (`docs/reach_pointing_down.csv`) and hover 10 cm above each marker before playing.
-- **Full Guides:** Browse the online documentation at **[unbeatabot.eszain.me/docs](https://unbeatabot.eszain.me/docs)** or read the lab notes in [`docs/first_game.md`](docs/first_game.md), [`docs/calibration_steps.md`](docs/calibration_steps.md), [`docs/markers.md`](docs/markers.md), and [`docs/arm_tests.md`](docs/arm_tests.md).
+
+---
+
+## Documentation
+
+Browse the full online documentation at **[unbeatabot.eszain.me/docs](https://unbeatabot.eszain.me/docs)**—covering quick start, hardware setup, ArUco markers, calibration, the HTTP/SSE bridge API, and troubleshooting—or walk through the project overview at **[unbeatabot.eszain.me/demonstration](https://unbeatabot.eszain.me/demonstration)**.
+
+![Unbeatabot documentation site](docs/images/docs.png)
+
+Lab notes and architecture references are also checked into `docs/`: [`docs/first_game.md`](docs/first_game.md), [`docs/calibration_steps.md`](docs/calibration_steps.md), [`docs/markers.md`](docs/markers.md), [`docs/arm_tests.md`](docs/arm_tests.md), and [`docs/method_architecture.md`](docs/method_architecture.md).
 
 ---
 
