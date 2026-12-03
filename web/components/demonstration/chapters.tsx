@@ -14,11 +14,10 @@ import { Stagger } from '@/components/site/reveal';
 import { GRADIENT } from '@/lib/shared';
 
 export const CHAPTERS = [
-  { id: 'introduction', title: 'Introduction' },
-  { id: 'method', title: 'Method' },
-  { id: 'results', title: 'Results' },
-  { id: 'discussion', title: 'Discussion' },
-  { id: 'references', title: 'References' },
+  { id: 'overview', title: 'Overview' },
+  { id: 'how-it-works', title: 'How It Works' },
+  { id: 'performance', title: 'Performance' },
+  { id: 'takeaways', title: 'Takeaways' },
 ] as const;
 
 /** The chapter being read: the last one whose top has passed 40% of the way down the screen. */
@@ -88,7 +87,7 @@ export function ChapterNav() {
 }
 
 /** The top of the page: what it is, before the chapter bar takes over. */
-export function PageHero({ label = 'Demonstration' }: { label?: string }) {
+export function PageHero({ label = 'Presentation' }: { label?: string }) {
   return (
     <section className="mx-auto flex w-full max-w-[1000px] flex-col items-center px-5 pt-36 text-center md:pt-44">
       <Stagger holdDelay={110} className="flex flex-col items-center">

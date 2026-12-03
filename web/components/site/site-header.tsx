@@ -66,8 +66,8 @@ export function SiteHeader() {
                   pathname === '/demonstration' ? 'bg-accent text-foreground' : 'bg-foreground text-background hover:bg-foreground/85',
                 )}
               >
-                <span className="sm:hidden">Demo</span>
-                <span className="hidden sm:inline">Demonstration</span>
+                <span className="sm:hidden">Present</span>
+                <span className="hidden sm:inline">Presentation</span>
               </Link>
             </Button>
           </nav>

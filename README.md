@@ -1,24 +1,45 @@
-# Unbeatabot
+<p align="center">
+  <a href="https://unbeatabot.eszain.me"><img src="docs/images/unbeatabot-logo.svg" width="360" height="180" alt="Unbeatabot"/></a>
+</p>
 
-**An unbeatable Tic-Tac-Toe robot arm powered by a Kinova Gen3 Lite, OpenCV ArUco vision, ROS 2 Jazzy, and a live Next.js web app.**
+<p align="center"><b>Website:</b> <a href="https://unbeatabot.eszain.me">unbeatabot.eszain.me</a> &nbsp;&middot;&nbsp; <b>Docs:</b> <a href="https://unbeatabot.eszain.me/docs">unbeatabot.eszain.me/docs</a></p>
 
-Place your foam piece on the physical board—or click a square in your browser—and Unbeatabot reads the board, computes the optimal move with minimax, picks up its own token, and responds. Because minimax plays optimally from every position, the best result you can achieve is a draw.
+<p align="center">
+  <a href="https://github.com/eszain/Unbeatabot/actions/workflows/ci.yml"><img src="https://github.com/eszain/Unbeatabot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
+  <a href="ros2_ws/src/unbeatabot/package.xml"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"/></a>
+  <a href="https://unbeatabot.eszain.me/docs"><img src="https://img.shields.io/badge/Docs-unbeatabot.eszain.me%2Fdocs-0b7285?style=flat&logo=readthedocs&logoColor=white" alt="Docs"/></a>
+  <a href="https://unbeatabot.eszain.me/play"><img src="https://img.shields.io/badge/Play-unbeatabot.eszain.me%2Fplay-118d4f?style=flat&logoColor=white" alt="Play"/></a>
+  <a href="https://docs.ros.org/en/jazzy/"><img src="https://img.shields.io/badge/ROS%202-Jazzy-22314E?style=flat&logo=ros&logoColor=white" alt="ROS 2 Jazzy"/></a>
+  <a href="https://www.kinovarobotics.com/product/gen3-lite-robots"><img src="https://img.shields.io/badge/Robot-Kinova%20Gen3%20Lite-18181b?style=flat" alt="Kinova Gen3 Lite"/></a>
+  <a href="https://opencv.org/"><img src="https://img.shields.io/badge/Vision-OpenCV%20ArUco-5C3EE8?style=flat&logo=opencv&logoColor=white" alt="OpenCV ArUco"/></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Web-Next.js%2016-000000?style=flat&logo=nextdotjs&logoColor=white" alt="Next.js 16"/></a>
+</p>
 
-- **Live Web App:** [unbeatabot.eszain.me](https://unbeatabot.eszain.me) (also [unbeatabot.vercel.app](https://unbeatabot.vercel.app))
-- **Play in Browser (Demo & Robot Mode):** [unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)
-- **Documentation:** [unbeatabot.vercel.app/docs](https://unbeatabot.vercel.app/docs)
+<p align="center">
+  <b>An unbeatable Tic-Tac-Toe robot arm.</b>
+  <br/>
+  Powered by a Kinova Gen3 Lite, OpenCV ArUco vision, ROS 2 Jazzy, and a live Next.js web app. Place a foam piece on the physical board—or click a square in your browser—and Unbeatabot reads the board, computes the optimal move with minimax, and responds.
+</p>
 
 ---
 
 ## Screenshots
 
-| Landing Page (`/`) | Interactive Play (`/play`) |
-|---|---|
-| ![Unbeatabot landing page](docs/images/home.png) | ![Unbeatabot play board](docs/images/play.png) |
+### Landing Page (`/`)
 
-| Interactive Calibration (`/play` → Calibration) | Documentation (`/docs`) |
-|---|---|
-| ![Interactive marker calibration dialog](docs/images/calibration.png) | ![Unbeatabot documentation site](docs/images/docs.png) |
+![Unbeatabot landing page](docs/images/home.png)
+
+### Interactive Play (`/play`)
+
+![Unbeatabot play board](docs/images/play.png)
+
+### Interactive Calibration (`/play` → Calibration)
+
+![Interactive marker calibration dialog](docs/images/calibration.png)
+
+### Documentation (`/docs`)
+
+![Unbeatabot documentation site](docs/images/docs.png)
 
 ---
 

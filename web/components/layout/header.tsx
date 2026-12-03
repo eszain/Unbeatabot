@@ -28,7 +28,7 @@ export const DOCS_NAV_ITEMS = [
   { title: 'Home', url: '/' },
   { title: 'Docs', url: '/docs' },
   { title: 'Play', url: '/play' },
-  { title: 'Demonstration', url: '/demonstration' },
+  { title: 'Presentation', url: '/demonstration' },
   { title: 'Calibration', url: '/docs/calibration' },
   { title: 'Hardware', url: '/docs/hardware' },
 ];
