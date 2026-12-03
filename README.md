@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://unbeatabot.eszain.me"><img src="docs/images/unbeatabot-logo.svg" width="360" height="180" alt="Unbeatabot"/></a>
+  <a href="https://unbeatabot.eszain.me"><img src="docs/images/unbeatabot-logo.svg" width="320" height="68" alt="Unbeatabot"/></a>
 </p>
 
 <p align="center"><b>Website:</b> <a href="https://unbeatabot.eszain.me">unbeatabot.eszain.me</a> &nbsp;&middot;&nbsp; <b>Docs:</b> <a href="https://unbeatabot.eszain.me/docs">unbeatabot.eszain.me/docs</a></p>
