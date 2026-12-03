@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { Chapter, Part } from '@/components/demonstration/chapters';
 import { PILLARS } from '@/components/demonstration/introduction';
 import { Architecture, NOTES } from '@/components/demonstration/method';
-import { STATS, StatTile, TargetsTable } from '@/components/demonstration/results';
+import { STATS, StatTile } from '@/components/demonstration/results';
 import { DemoBoard } from '@/components/home/demo-board';
 import { rise, Stagger } from '@/components/site/reveal';
 import { ArrowRight01 } from '@/registry/hugeicons/arrow-right-01';
@@ -101,7 +101,7 @@ const HEADLINE = [0, 4, 2, 6].map((i) => STATS[i]!);
 
 export function BriefResults() {
   return (
-    <Chapter index={2} summary="What the system does on the real table, and how it measures up against the targets in our proposal.">
+    <Chapter index={2} summary="What the system does on the real table, and what we measured.">
       <Part id="demonstration" label="3.1 Demonstration" title="How it plays and how we measured it">
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <Effect {...rise} zoom={{ initialScale: 0.96 }}>
@@ -122,10 +122,6 @@ export function BriefResults() {
             ))}
           </Stagger>
         </div>
-      </Part>
-
-      <Part id="targets" label="3.2 Success" title="Against our targets">
-        <TargetsTable />
       </Part>
     </Chapter>
   );

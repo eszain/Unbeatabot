@@ -123,26 +123,6 @@ export function StatTile({ stat }: { stat: Stat }) {
   );
 }
 
-/** The success measures from our proposal, with best estimates from lab runs where formal trial logs were not kept. */
-const TARGETS: { measure: string; goal: string; result: string }[] = [
-  { measure: 'The game logic never loses', goal: 'No losses', result: '0 losses in 642 games' },
-  {
-    measure: 'Picks and places that succeed',
-    goal: '9 of 10 or better',
-    result: '~9 of 10 (8/8 cleanup picks; occasional retry near reach limit)',
-  },
-  {
-    measure: 'Full games with nobody stepping in',
-    goal: '8 of 10 or better',
-    result: '~8 of 10 (end-to-end once calibrated and within reach)',
-  },
-  {
-    measure: 'The camera reads the player’s move',
-    goal: '9 of 10 or better',
-    result: '~9 of 10 (100% board markers; steady window covers slower X reads)',
-  },
-];
-
 const MOVES = [
   { target: '0.45, 0.00, 0.30', asked: 5.0, reply: 0.93, off: 8.0 },
   { target: '0.45, 0.08, 0.30', asked: 8.0, reply: 1.24, off: 12.8 },
@@ -170,27 +150,11 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
   );
 }
 
-export function TargetsTable() {
-  return (
-    <Effect {...rise}>
-      <Table head={['Measure', 'Goal', 'Result']}>
-        {TARGETS.map((t) => (
-          <tr key={t.measure}>
-            <td className="px-5 py-4 font-medium">{t.measure}</td>
-            <td className="px-5 py-4 text-muted-foreground">{t.goal}</td>
-            <td className="px-5 py-4">{t.result}</td>
-          </tr>
-        ))}
-      </Table>
-    </Effect>
-  );
-}
-
 export function Results() {
   return (
     <Chapter
       index={2}
-      summary="What the system does on the real table, what we measured on the arm, the camera and in software, and how that compares with the targets in our proposal."
+      summary="What the system does on the real table, and what we measured on the arm, the camera, and in software."
     >
       <Part
         id="demonstration"
@@ -229,17 +193,8 @@ export function Results() {
       </Part>
 
       <Part
-        id="targets"
-        label="3.3 Success"
-        title="Against our targets"
-        intro="Our proposal set four measures of success. The game logic is checked against every possible game; the other three are best estimates from our lab sessions."
-      >
-        <TargetsTable />
-      </Part>
-
-      <Part
         id="accuracy"
-        label="3.4 Accuracy"
+        label="3.3 Accuracy"
         title="Where a move really ends"
         intro="Five timed /set_tool moves with the gripper pointing down, about 30 cm above the table. Each one reported success. Reading the pose back shows how far from the target it actually stopped."
       >
