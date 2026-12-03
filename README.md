@@ -31,23 +31,7 @@
 
 ## Quick Start
 
-### 1. Play Online (Zero Hardware Required)
-
-Open **[unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play)**, select **Demo**, and click **Connect**. Demo Mode runs the exact same minimax AI, board state machine, sample lab calibration, interactive calibration walkthrough, and synthesized turn/outcome sounds directly in your browser.
-
-![Unbeatabot play board](docs/images/play.png)
-
-### 2. Run the Web App Locally
-
-```bash
-cd web
-pnpm install
-pnpm dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) (`/` landing, `/play` 3-step Connect → Calibration → Play wizard, `/docs` documentation).
-
-### 3. Run with the Kinova Gen3 Lite Robot
+### 1. Run with the Kinova Gen3 Lite Robot
 
 #### Option A: One-Command Windows + WSL2 Launcher (Recommended)
 
@@ -93,11 +77,25 @@ From PowerShell in the repository root on Windows (opens 6 Windows Terminal tabs
 
    Then open **[unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play)** (or `http://localhost:3000/play`), choose **Real robot**, and connect to `http://localhost:8780`. `web_bridge` enables CORS for `https://unbeatabot.eszain.me`, `http://localhost:3000`, and `http://127.0.0.1:3000`, and replies with `Access-Control-Allow-Private-Network: true` for HTTPS-to-localhost Private Network Access.
 
-4. **Rehearse without hardware (`fake_arm`):**
+4. **Rehearse with `fake_arm`:**
 
    ```bash
    ros2 launch unbeatabot unbeatabot.launch.py view:=true web:=true
    ```
+
+### 2. Run the Web App Locally
+
+```bash
+cd web
+pnpm install
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) (`/` landing, `/play` 3-step Connect → Calibration → Play wizard, `/demonstration` presentation, `/docs` documentation).
+
+### 3. Browser Demo Mode
+
+To try the interface away from the lab, open **[unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play)**, select **Demo**, and click **Connect**. Demo Mode runs the same minimax AI, board state machine, sample lab calibration, and turn sounds in the browser.
 
 ---
 
