@@ -95,8 +95,8 @@ export const STATS: Stat[] = [
     note: 'Fit residual across 10 touched board points, and 1.5–12 mm on elevated piece tops after 3D parallax correction.',
   },
   {
-    value: 8,
-    unit: '/ 8',
+    text: 'Auto',
+    unit: 'reset',
     title: 'all pieces returned to original position',
     note: 'After a game, the robot picks every piece off the board and returns it to its original starting spot beside the board.',
   },
