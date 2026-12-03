@@ -2,7 +2,6 @@
 
 import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { CountingNumber } from '@animate-ui/react/primitives/texts/counting-number';
-import { cn } from 'cn';
 import { motion, useScroll, useSpring } from 'motion/react';
 import Link from 'next/link';
 import { useRef, type ReactNode } from 'react';
@@ -125,25 +124,22 @@ export function StatTile({ stat }: { stat: Stat }) {
 }
 
 /** The success measures from our proposal, with best estimates from lab runs where formal trial logs were not kept. */
-const TARGETS: { measure: string; goal: string; result: string; verified: boolean }[] = [
-  { measure: 'The game logic never loses', goal: 'No losses', result: '0 losses in 642 games', verified: true },
+const TARGETS: { measure: string; goal: string; result: string }[] = [
+  { measure: 'The game logic never loses', goal: 'No losses', result: '0 losses in 642 games' },
   {
     measure: 'Picks and places that succeed',
     goal: '9 of 10 or better',
     result: '~9 of 10 (8/8 cleanup picks; occasional retry near reach limit)',
-    verified: false,
   },
   {
     measure: 'Full games with nobody stepping in',
     goal: '8 of 10 or better',
     result: '~8 of 10 (end-to-end once calibrated and within reach)',
-    verified: false,
   },
   {
     measure: 'The camera reads the player’s move',
     goal: '9 of 10 or better',
     result: '~9 of 10 (100% board markers; steady window covers slower X reads)',
-    verified: false,
   },
 ];
 
@@ -177,22 +173,12 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
 export function TargetsTable() {
   return (
     <Effect {...rise}>
-      <Table head={['Measure', 'Goal', 'Result', 'Status']}>
+      <Table head={['Measure', 'Goal', 'Result']}>
         {TARGETS.map((t) => (
           <tr key={t.measure}>
             <td className="px-5 py-4 font-medium">{t.measure}</td>
             <td className="px-5 py-4 text-muted-foreground">{t.goal}</td>
             <td className="px-5 py-4">{t.result}</td>
-            <td className="px-5 py-4 text-right">
-              <span
-                className={cn(
-                  'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
-                  t.verified ? 'bg-foreground text-background' : 'border text-muted-foreground',
-                )}
-              >
-                {t.verified ? 'Met' : 'Estimated'}
-              </span>
-            </td>
           </tr>
         ))}
       </Table>
