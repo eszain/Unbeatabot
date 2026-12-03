@@ -113,7 +113,7 @@ export function WebBridgeDoc() {
       </p>
       <CodeSnippet
         title="web_bridge.py CORS + PNA headers"
-        code={`Access-Control-Allow-Origin: https://<your-app>.vercel.app
+        code={`Access-Control-Allow-Origin: https://unbeatabot.eszain.me
 Access-Control-Allow-Methods: GET, POST, OPTIONS
 Access-Control-Allow-Headers: Content-Type
 Access-Control-Allow-Private-Network: true`}

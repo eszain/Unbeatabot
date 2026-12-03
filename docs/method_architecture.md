@@ -64,7 +64,7 @@ This document explains **Section 2.1 (Architecture)** of the `/demonstration` pa
 ---
 
 ### 5. `Browser` (`Next.js app`)
-- **What it is:** The web frontend in `web/` (Next.js + Animate UI components, hosted on Vercel or run locally on `localhost:3000`). Renders the landing page (`/`), interactive play interface (`/play` with live board, calibration wizard, scores, sounds, and demo mode), and documentation (`/docs`).
+- **What it is:** The web frontend in `web/` (Next.js + Animate UI components, hosted at [unbeatabot.eszain.me](https://unbeatabot.eszain.me) or run locally on `localhost:3000`). Renders the landing page (`/`), interactive play interface (`/play` with live board, calibration wizard, scores, sounds, and demo mode), presentation (`/demonstration`), and documentation (`/docs`).
 - **What goes in:**
   - **`SSE`** ← **`web_bridge`** (real-time `state`, `status`, and saved `calibration` data).
   - User clicks and keyboard actions (square clicks, New Game, Resume, Calibration controls).
@@ -136,3 +136,37 @@ This document explains **Section 2.1 (Architecture)** of the `/demonstration` pa
 1. **One message for the whole game:** `game_manager` publishes the entire game state as a single JSON payload on `/game_state` whenever anything changes (board, active turn, target square, score, status/help message, result). The browser UI and OpenCV `game_view` are pure renderers of that one message.
 2. **Inputs can be swapped:** Whether a move arrives from a browser click (`web_bridge`), a terminal (`keyboard_input`), shape vision (`camera_input`), or ArUco markers (`marker_input`), `game_manager` handles it through the same interface—so swapping input modes requires no changes to game logic or arm control.
 3. **The fake arm answers the same calls:** `fake_arm` implements the exact same five ROS 2 services as `kinova_gen3` with measured timing, letting the entire stack be rehearsed and tested offline with a single launch flag (`fake:=true`).
+
+---
+
+## Starting a Game & Connecting the Browser
+
+### 1. Does the user run commands in the terminal?
+- **Playing against the real robot:** **Yes, once at startup.** A web browser cannot directly open a USB webcam or talk to ROS 2 / Kinova Kortex over USB-Ethernet, so the operator starts the local robot stack from a terminal on the lab laptop:
+  - **One-command launcher (Windows + WSL2, recommended):**
+    ```powershell
+    .\tools\game_terminals.ps1
+    ```
+    This opens Windows Terminal tabs for all six processes automatically: the Windows MJPEG camera server (`tools/camera_stream.py`), the Kinova driver (`kinova_gen3_node`), ArUco vision (`marker_input`), the HTTP/SSE bridge (`web_bridge`), the game loop (`game_manager`), and optionally the local Next.js dev server.
+  - **Manual launch (Linux / WSL2):**
+    1. Start `python tools/camera_stream.py --camera 1` on Windows (if using WSL2).
+    2. Run `ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers camera:="http://$WIN_HOST:8765/video" web:=true` in WSL2/Linux.
+  - After that single launch, the operator does not need to touch the terminal during gameplay.
+- **Playing in Demo mode (no hardware):** **No terminal commands at all.** Anyone can open [unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play), pick **Demo**, and play immediately in the browser.
+
+### 2. How does the robot stack connect to the browser?
+- `web_bridge.py` runs an HTTP + Server-Sent Events (SSE) server on the lab laptop at **`http://localhost:8780`**.
+- The browser opens **[unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play)** (hosted over HTTPS) or `http://localhost:3000/play` and connects directly to `http://localhost:8780` on the same machine—nothing goes through a cloud relay.
+- **Security & HTTPS-to-localhost handshake:** `web_bridge.py` checks the browser's `Origin` header against an allowlist (`https://unbeatabot.eszain.me`, `http://localhost:3000`, `http://127.0.0.1:3000`) and responds to Chromium's Private Network Access preflight with `Access-Control-Allow-Private-Network: true`, so only the Unbeatabot web app can command the arm.
+- **Two channels once connected:**
+  - **Robot → Browser (SSE):** The browser opens `GET /api/events`. Whenever `game_manager` publishes a new `/game_state` or node health changes (`arm`, `camera`, `game`), `web_bridge` pushes a live JSON event to the browser.
+  - **Browser → Robot (HTTP POST):** Every button press in the UI sends a JSON `POST` to `web_bridge` (`/api/player_move`, `/api/new_game`, `/api/resume`, `/api/calibration/{start,record,skip,finish}`), which translates it into the matching ROS 2 topic publish or service call.
+
+### 3. How do we start and play the game from the browser?
+The `/play` page walks through three steps:
+1. **Step 1 — Connect:** Choose **Real robot** (pointing to `http://localhost:8780`) or **Demo**, then click **Connect**. The page opens `GET /api/events` and verifies that the bridge, `game_manager`, `arm`, and `camera` are online. Once ready, click **Continue**.
+2. **Step 2 — Calibration:** The browser fetches `GET /api/calibration` and displays the board layout. If the camera and board haven't moved, click **Use saved calibration**. If something shifted, click **Recalibrate** to step through touching board/piece markers directly from the browser (`POST /api/calibration/*`).
+3. **Step 3 — Play:** The live 3×3 board appears and `game_manager` enters `PLAYER_TURN`.
+   - **Your turn (`X`):** Either place a physical `X` foam piece on the real board (`Camera` → `marker_input` → `/board_state` → `game_manager`) **or** click a square in the browser (`POST /api/player_move` → `web_bridge` → `/player_move` → `game_manager`).
+   - **Robot's turn (`O`):** `game_manager` computes the optimal minimax square, publishes `/game_state` (the browser highlights the target square), and calls `arm.py` to pick and place an `O` piece on the board.
+   - **Recovery & next round:** If the arm pauses for help (`PICK_HELP`, `PLACE_HELP`, `BOARD_HELP`), clicking **Resume** sends `POST /api/resume`. When the game ends (`GAME_OVER`), the arm returns the pieces off-board and clicking **New game** sends `POST /api/new_game` to start the next match.

@@ -47,7 +47,7 @@
 
 ### 1. Play Online (Zero Hardware Required)
 
-Open **[unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)**, select **Demo**, and click **Connect**. Demo Mode runs the exact same minimax AI, board state machine, sample lab calibration, interactive calibration walkthrough, and synthesized turn/outcome sounds directly in your browser.
+Open **[unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play)**, select **Demo**, and click **Connect**. Demo Mode runs the exact same minimax AI, board state machine, sample lab calibration, interactive calibration walkthrough, and synthesized turn/outcome sounds directly in your browser.
 
 ### 2. Run the Web App Locally
 
@@ -103,7 +103,7 @@ From PowerShell in the repository root on Windows (opens 6 Windows Terminal tabs
    ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers camera:="http://$WIN_HOST:8765/video" web:=true
    ```
 
-   Then open **[unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)** (or `http://localhost:3000/play`), choose **Real robot**, and connect to `http://localhost:8780`. `web_bridge` enables CORS for `http://localhost:3000`, `http://127.0.0.1:3000`, `https://unbeatabot.vercel.app` and `https://unbeatabot.eszain.me`, and replies with `Access-Control-Allow-Private-Network: true` for HTTPS-to-localhost Private Network Access.
+   Then open **[unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play)** (or `http://localhost:3000/play`), choose **Real robot**, and connect to `http://localhost:8780`. `web_bridge` enables CORS for `https://unbeatabot.eszain.me`, `http://localhost:3000`, and `http://127.0.0.1:3000`, and replies with `Access-Control-Allow-Private-Network: true` for HTTPS-to-localhost Private Network Access.
 
 4. **Rehearse without hardware (`fake_arm`):**
 
@@ -123,7 +123,7 @@ Whenever the camera, tripod, or board shifts, recalibrate without measuring anyt
   - `python tools/check_markers.py camera` — verify ≥ 90% detection on board markers.
   - `python3 tools/check_markers.py calibrate --camera 0` (or `--save-view view.yaml` on Windows + `--view` in WSL) — CLI calibration workflow.
   - `python3 tools/check_markers.py reach` & `move` — check 5 cm IK reachability (`docs/reach_pointing_down.csv`) and hover 10 cm above each marker before playing.
-- **Full Guides:** Browse the online documentation at **[unbeatabot.vercel.app/docs](https://unbeatabot.vercel.app/docs)** or read the lab notes in [`docs/first_game.md`](docs/first_game.md), [`docs/calibration_steps.md`](docs/calibration_steps.md), [`docs/markers.md`](docs/markers.md), and [`docs/arm_tests.md`](docs/arm_tests.md).
+- **Full Guides:** Browse the online documentation at **[unbeatabot.eszain.me/docs](https://unbeatabot.eszain.me/docs)** or read the lab notes in [`docs/first_game.md`](docs/first_game.md), [`docs/calibration_steps.md`](docs/calibration_steps.md), [`docs/markers.md`](docs/markers.md), and [`docs/arm_tests.md`](docs/arm_tests.md).
 
 ---
 
@@ -134,7 +134,7 @@ Whenever the camera, tripod, or board shifts, recalibrate without measuring anyt
 Unbeatabot cleanly separates browser UI, ROS 2 orchestration, vision, and arm kinematics:
 
 ```text
-Browser (Next.js at unbeatabot.vercel.app / localhost:3000)
+Browser (Next.js at unbeatabot.eszain.me / localhost:3000)
    │  SSE (/api/events) + HTTP POST (/api/player_move, /api/new_game, /api/resume, /api/calibration/*)
    ▼
 web_bridge.py (:8780)  ◄──►  ROS 2 Jazzy Topics & Services
