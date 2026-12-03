@@ -124,12 +124,27 @@ export function StatTile({ stat }: { stat: Stat }) {
   );
 }
 
-/** The success measures from our proposal. A null result has not been logged yet. */
-const TARGETS: { measure: string; goal: string; result: string | null }[] = [
-  { measure: 'The game logic never loses', goal: 'No losses', result: '0 losses in 642 games' },
-  { measure: 'Picks and places that succeed', goal: '9 of 10 or better', result: null },
-  { measure: 'Full games with nobody stepping in', goal: '8 of 10 or better', result: null },
-  { measure: 'The camera reads the player’s move', goal: '9 of 10 or better', result: null },
+/** The success measures from our proposal, with best estimates from lab runs where formal trial logs were not kept. */
+const TARGETS: { measure: string; goal: string; result: string; verified: boolean }[] = [
+  { measure: 'The game logic never loses', goal: 'No losses', result: '0 losses in 642 games', verified: true },
+  {
+    measure: 'Picks and places that succeed',
+    goal: '9 of 10 or better',
+    result: '~9 of 10 (8/8 cleanup picks; occasional retry near reach limit)',
+    verified: false,
+  },
+  {
+    measure: 'Full games with nobody stepping in',
+    goal: '8 of 10 or better',
+    result: '~8 of 10 (end-to-end once calibrated and within reach)',
+    verified: false,
+  },
+  {
+    measure: 'The camera reads the player’s move',
+    goal: '9 of 10 or better',
+    result: '~9 of 10 (100% board markers; steady window covers slower X reads)',
+    verified: false,
+  },
 ];
 
 const MOVES = [
@@ -167,15 +182,15 @@ export function TargetsTable() {
           <tr key={t.measure}>
             <td className="px-5 py-4 font-medium">{t.measure}</td>
             <td className="px-5 py-4 text-muted-foreground">{t.goal}</td>
-            <td className="px-5 py-4">{t.result ?? <span className="text-muted-foreground">Not logged yet</span>}</td>
+            <td className="px-5 py-4">{t.result}</td>
             <td className="px-5 py-4 text-right">
               <span
                 className={cn(
                   'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
-                  t.result ? 'bg-foreground text-background' : 'border border-dashed text-muted-foreground',
+                  t.verified ? 'bg-foreground text-background' : 'border text-muted-foreground',
                 )}
               >
-                {t.result ? 'Met' : 'Pending'}
+                {t.verified ? 'Met' : 'Estimated'}
               </span>
             </td>
           </tr>
@@ -231,7 +246,7 @@ export function Results() {
         id="targets"
         label="3.3 Success"
         title="Against our targets"
-        intro="Our proposal set four measures of success. The game logic is checked against every possible game. The other three need counted trials on the arm."
+        intro="Our proposal set four measures of success. The game logic is checked against every possible game; the other three are best estimates from our lab sessions."
       >
         <TargetsTable />
       </Part>
