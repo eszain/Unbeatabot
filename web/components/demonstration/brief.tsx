@@ -96,8 +96,8 @@ export function BriefMethod() {
   );
 }
 
-// Of the measurements: games checked, markers read, where moves stopped, pieces put back.
-const HEADLINE = [0, 4, 2, 6].map((i) => STATS[i]!);
+// Of the measurements: games checked, board markers read, calibration accuracy, pieces returned.
+const HEADLINE = [0, 4, 5, 6].map((i) => STATS[i]!);
 
 export function BriefResults() {
   return (
