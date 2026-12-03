@@ -1,44 +1,37 @@
-# Unbeatabot
+<p align="center">
+  <a href="https://unbeatabot.eszain.me"><img src="docs/images/unbeatabot-logo.svg" width="320" height="68" alt="Unbeatabot"/></a>
+</p>
 
-**An unbeatable Tic-Tac-Toe robot arm powered by a Kinova Gen3 Lite, OpenCV ArUco vision, ROS 2 Jazzy, and a live Next.js web app.**
+<p align="center"><b>Website:</b> <a href="https://unbeatabot.eszain.me">unbeatabot.eszain.me</a> &nbsp;&middot;&nbsp; <b>Docs:</b> <a href="https://unbeatabot.eszain.me/docs">unbeatabot.eszain.me/docs</a></p>
 
-Place your foam piece on the physical board—or click a square in your browser—and Unbeatabot reads the board, computes the optimal move with minimax, picks up its own token, and responds. Because minimax plays optimally from every position, the best result you can achieve is a draw.
+<p align="center">
+  <a href="https://github.com/eszain/Unbeatabot/actions/workflows/ci.yml"><img src="https://github.com/eszain/Unbeatabot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"/></a>
+  <a href="ros2_ws/src/unbeatabot/package.xml"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"/></a>
+  <a href="https://unbeatabot.eszain.me/docs"><img src="https://img.shields.io/badge/Docs-unbeatabot.eszain.me%2Fdocs-0b7285?style=flat&logo=readthedocs&logoColor=white" alt="Docs"/></a>
+  <a href="https://unbeatabot.eszain.me/play"><img src="https://img.shields.io/badge/Play-unbeatabot.eszain.me%2Fplay-118d4f?style=flat&logoColor=white" alt="Play"/></a>
+  <a href="https://docs.ros.org/en/jazzy/"><img src="https://img.shields.io/badge/ROS%202-Jazzy-22314E?style=flat&logo=ros&logoColor=white" alt="ROS 2 Jazzy"/></a>
+  <a href="https://www.kinovarobotics.com/product/gen3-lite-robots"><img src="https://img.shields.io/badge/Robot-Kinova%20Gen3%20Lite-18181b?style=flat" alt="Kinova Gen3 Lite"/></a>
+  <a href="https://opencv.org/"><img src="https://img.shields.io/badge/Vision-OpenCV%20ArUco-5C3EE8?style=flat&logo=opencv&logoColor=white" alt="OpenCV ArUco"/></a>
+  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Web-Next.js%2016-000000?style=flat&logo=nextdotjs&logoColor=white" alt="Next.js 16"/></a>
+</p>
 
-- **Live Web App:** [unbeatabot.eszain.me](https://unbeatabot.eszain.me) (also [unbeatabot.vercel.app](https://unbeatabot.vercel.app))
-- **Play in Browser (Demo & Robot Mode):** [unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)
-- **Documentation:** [unbeatabot.vercel.app/docs](https://unbeatabot.vercel.app/docs)
+<p align="center">
+  <b>An unbeatable Tic-Tac-Toe robot arm.</b>
+  <br/>
+  Powered by a Kinova Gen3 Lite, OpenCV ArUco vision, ROS 2 Jazzy, and a live Next.js web app. Place a foam piece on the physical board—or click a square in your browser—and Unbeatabot reads the board, computes the optimal move with minimax, and responds.
+</p>
 
----
+![Unbeatabot landing page](docs/images/home.png)
 
-## Screenshots
-
-| Landing Page (`/`) | Interactive Play (`/play`) |
-|---|---|
-| ![Unbeatabot landing page](docs/images/home.png) | ![Unbeatabot play board](docs/images/play.png) |
-
-| Interactive Calibration (`/play` → Calibration) | Documentation (`/docs`) |
-|---|---|
-| ![Interactive marker calibration dialog](docs/images/calibration.png) | ![Unbeatabot documentation site](docs/images/docs.png) |
+- **See:** An overhead LifeCam Studio reads ArUco markers on the board and foam pieces, correcting for 3D camera parallax so elevated tokens map accurately to the table.
+- **Decide:** Memoized minimax evaluates every line of play (`0` losses across all `642` games) and enforces turn order, board verification, and help recovery states.
+- **Act:** Closed-form wrist kinematics and a verified pick-and-place loop drive the Kinova Gen3 Lite—or swap in `fake_arm` for offline rehearsal with one launch flag.
 
 ---
 
 ## Quick Start
 
-### 1. Play Online (Zero Hardware Required)
-
-Open **[unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)**, select **Demo**, and click **Connect**. Demo Mode runs the exact same minimax AI, board state machine, sample lab calibration, interactive calibration walkthrough, and synthesized turn/outcome sounds directly in your browser.
-
-### 2. Run the Web App Locally
-
-```bash
-cd web
-pnpm install
-pnpm dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) (`/` landing, `/play` 3-step Connect → Calibration → Play wizard, `/docs` documentation).
-
-### 3. Run with the Kinova Gen3 Lite Robot
+### 1. Run with the Kinova Gen3 Lite Robot
 
 #### Option A: One-Command Windows + WSL2 Launcher (Recommended)
 
@@ -82,19 +75,35 @@ From PowerShell in the repository root on Windows (opens 6 Windows Terminal tabs
    ros2 launch unbeatabot unbeatabot.launch.py fake:=false input:=markers camera:="http://$WIN_HOST:8765/video" web:=true
    ```
 
-   Then open **[unbeatabot.vercel.app/play](https://unbeatabot.vercel.app/play)** (or `http://localhost:3000/play`), choose **Real robot**, and connect to `http://localhost:8780`. `web_bridge` enables CORS for `http://localhost:3000`, `http://127.0.0.1:3000`, `https://unbeatabot.vercel.app` and `https://unbeatabot.eszain.me`, and replies with `Access-Control-Allow-Private-Network: true` for HTTPS-to-localhost Private Network Access.
+   Then open **[unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play)** (or `http://localhost:3000/play`), choose **Real robot**, and connect to `http://localhost:8780`. `web_bridge` enables CORS for `https://unbeatabot.eszain.me`, `http://localhost:3000`, and `http://127.0.0.1:3000`, and replies with `Access-Control-Allow-Private-Network: true` for HTTPS-to-localhost Private Network Access.
 
-4. **Rehearse without hardware (`fake_arm`):**
+4. **Rehearse with `fake_arm`:**
 
    ```bash
    ros2 launch unbeatabot unbeatabot.launch.py view:=true web:=true
    ```
 
+### 2. Run the Web App Locally
+
+```bash
+cd web
+pnpm install
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) (`/` landing, `/play` 3-step Connect → Calibration → Play wizard, `/demonstration` presentation, `/docs` documentation).
+
+### 3. Browser Demo Mode
+
+To try the interface away from the lab, open **[unbeatabot.eszain.me/play](https://unbeatabot.eszain.me/play)**, select **Demo**, and click **Connect**. Demo Mode runs the same minimax AI, board state machine, sample lab calibration, and turn sounds in the browser.
+
 ---
 
-## Interactive Calibration & Docs
+## Interactive Calibration
 
 Whenever the camera, tripod, or board shifts, recalibrate without measuring anything by hand:
+
+![Interactive marker calibration dialog](docs/images/calibration.png)
 
 - **In the Browser (`/play` → Calibration → Recalibrate):**
   Steps through detected board corner/square markers and standing piece tops via `POST /api/calibration/{start,record,skip,finish}` on `web_bridge.py`. Jog the gripper with a gamepad or the Kinova Web App to touch ≥ 4 board markers (and optionally 2–4 standing piece tops for camera height/parallax fitting), click **Record `/get_tool`**, and save directly to `config/marker_calibration.yaml` and `config/calibration.yaml`.
@@ -102,7 +111,16 @@ Whenever the camera, tripod, or board shifts, recalibrate without measuring anyt
   - `python tools/check_markers.py camera` — verify ≥ 90% detection on board markers.
   - `python3 tools/check_markers.py calibrate --camera 0` (or `--save-view view.yaml` on Windows + `--view` in WSL) — CLI calibration workflow.
   - `python3 tools/check_markers.py reach` & `move` — check 5 cm IK reachability (`docs/reach_pointing_down.csv`) and hover 10 cm above each marker before playing.
-- **Full Guides:** Browse the online documentation at **[unbeatabot.vercel.app/docs](https://unbeatabot.vercel.app/docs)** or read the lab notes in [`docs/first_game.md`](docs/first_game.md), [`docs/calibration_steps.md`](docs/calibration_steps.md), [`docs/markers.md`](docs/markers.md), and [`docs/arm_tests.md`](docs/arm_tests.md).
+
+---
+
+## Documentation
+
+Browse the full online documentation at **[unbeatabot.eszain.me/docs](https://unbeatabot.eszain.me/docs)**—covering quick start, hardware setup, ArUco markers, calibration, the HTTP/SSE bridge API, and troubleshooting—or walk through the project overview at **[unbeatabot.eszain.me/demonstration](https://unbeatabot.eszain.me/demonstration)**.
+
+![Unbeatabot documentation site](docs/images/docs.png)
+
+Lab notes and architecture references are also checked into `docs/`: [`docs/first_game.md`](docs/first_game.md), [`docs/calibration_steps.md`](docs/calibration_steps.md), [`docs/markers.md`](docs/markers.md), [`docs/arm_tests.md`](docs/arm_tests.md), and [`docs/method_architecture.md`](docs/method_architecture.md).
 
 ---
 
@@ -113,7 +131,7 @@ Whenever the camera, tripod, or board shifts, recalibrate without measuring anyt
 Unbeatabot cleanly separates browser UI, ROS 2 orchestration, vision, and arm kinematics:
 
 ```text
-Browser (Next.js at unbeatabot.vercel.app / localhost:3000)
+Browser (Next.js at unbeatabot.eszain.me / localhost:3000)
    │  SSE (/api/events) + HTTP POST (/api/player_move, /api/new_game, /api/resume, /api/calibration/*)
    ▼
 web_bridge.py (:8780)  ◄──►  ROS 2 Jazzy Topics & Services

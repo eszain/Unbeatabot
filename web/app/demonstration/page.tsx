@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 
-import { BriefDiscussion, BriefIntroduction, BriefMethod, BriefReferences, BriefResults } from '@/components/demonstration/brief';
+import { BriefDiscussion, BriefIntroduction, BriefMethod, BriefResults } from '@/components/demonstration/brief';
 import { ChapterNav, PageHero } from '@/components/demonstration/chapters';
 
 export const metadata: Metadata = {
-  title: 'Demonstration',
+  title: 'Presentation',
   description: 'Unbeatabot in a few minutes: the task, what changed from the proposal, how it works, what we measured, and what we learned.',
   alternates: { canonical: '/demonstration' },
 };
@@ -21,7 +21,6 @@ export default function DemonstrationPage() {
         <BriefMethod />
         <BriefResults />
         <BriefDiscussion />
-        <BriefReferences />
       </div>
     </>
   );

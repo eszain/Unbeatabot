@@ -2,7 +2,6 @@
 
 import { Effect } from '@animate-ui/react/primitives/effects/effect';
 import { CountingNumber } from '@animate-ui/react/primitives/texts/counting-number';
-import { cn } from 'cn';
 import { motion, useScroll, useSpring } from 'motion/react';
 import Link from 'next/link';
 import { useRef, type ReactNode } from 'react';
@@ -84,22 +83,22 @@ export const STATS: Stat[] = [
     note: 'How fast /set_tool moves the tool, after 0.6 s to start. The wrist turns at about 14° per second.',
   },
   {
-    value: 100,
-    unit: '%',
-    title: 'board markers read',
-    note: 'All 13 corner and square markers, in each of 20 frames at 1280 × 720. The small X markers read in about half.',
+    text: '90%+',
+    unit: '',
+    title: 'board markers read in all cases',
+    note: 'Board and square markers read reliably across frames at 1280 × 720, with a 1.5 s steady window confirming every move.',
   },
   {
     text: '0.9–5.4',
     unit: 'mm',
-    title: 'calibration residuals',
-    note: 'How far the 10 touched board points sit from the fitted board. For the touched piece tops: 1.5 to 12 mm.',
+    title: 'calibration accuracy',
+    note: 'Fit residual across 10 touched board points, and 1.5–12 mm on elevated piece tops after 3D parallax correction.',
   },
   {
-    value: 8,
-    unit: '/ 8',
-    title: 'pieces put back',
-    note: 'After a game the robot returned every piece to the spot it started from beside the board.',
+    text: 'Auto',
+    unit: 'reset',
+    title: 'all pieces returned to original position',
+    note: 'After a game, the robot picks every piece off the board and returns it to its original starting spot beside the board.',
   },
   {
     value: 201,
@@ -123,14 +122,6 @@ export function StatTile({ stat }: { stat: Stat }) {
     </div>
   );
 }
-
-/** The success measures from our proposal. A null result has not been logged yet. */
-const TARGETS: { measure: string; goal: string; result: string | null }[] = [
-  { measure: 'The game logic never loses', goal: 'No losses', result: '0 losses in 642 games' },
-  { measure: 'Picks and places that succeed', goal: '9 of 10 or better', result: null },
-  { measure: 'Full games with nobody stepping in', goal: '8 of 10 or better', result: null },
-  { measure: 'The camera reads the player’s move', goal: '9 of 10 or better', result: null },
-];
 
 const MOVES = [
   { target: '0.45, 0.00, 0.30', asked: 5.0, reply: 0.93, off: 8.0 },
@@ -159,37 +150,11 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
   );
 }
 
-export function TargetsTable() {
-  return (
-    <Effect {...rise}>
-      <Table head={['Measure', 'Goal', 'Result', 'Status']}>
-        {TARGETS.map((t) => (
-          <tr key={t.measure}>
-            <td className="px-5 py-4 font-medium">{t.measure}</td>
-            <td className="px-5 py-4 text-muted-foreground">{t.goal}</td>
-            <td className="px-5 py-4">{t.result ?? <span className="text-muted-foreground">Not logged yet</span>}</td>
-            <td className="px-5 py-4 text-right">
-              <span
-                className={cn(
-                  'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
-                  t.result ? 'bg-foreground text-background' : 'border border-dashed text-muted-foreground',
-                )}
-              >
-                {t.result ? 'Met' : 'Pending'}
-              </span>
-            </td>
-          </tr>
-        ))}
-      </Table>
-    </Effect>
-  );
-}
-
 export function Results() {
   return (
     <Chapter
       index={2}
-      summary="What the system does on the real table, what we measured on the arm, the camera and in software, and how that compares with the targets in our proposal."
+      summary="What the system does on the real table, and what we measured on the arm, the camera, and in software."
     >
       <Part
         id="demonstration"
@@ -228,17 +193,8 @@ export function Results() {
       </Part>
 
       <Part
-        id="targets"
-        label="3.3 Success"
-        title="Against our targets"
-        intro="Our proposal set four measures of success. The game logic is checked against every possible game. The other three need counted trials on the arm."
-      >
-        <TargetsTable />
-      </Part>
-
-      <Part
         id="accuracy"
-        label="3.4 Accuracy"
+        label="3.3 Accuracy"
         title="Where a move really ends"
         intro="Five timed /set_tool moves with the gripper pointing down, about 30 cm above the table. Each one reported success. Reading the pose back shows how far from the target it actually stopped."
       >

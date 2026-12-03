@@ -200,7 +200,7 @@ export function TheProject() {
       <Stagger holdDelay={90} className="flex flex-col items-center text-center">
         <Heading label="The project" title="Built, tested and" gradient="measured" />
         <p className="mx-auto mt-5 max-w-[42rem] text-lg text-balance text-muted-foreground">
-          Unbeatabot is our robotics project for EECS 4421. The demonstration goes through it the way a report would: what
+          Unbeatabot is our robotics project for EECS 4421. The presentation goes through it the way a report would: what
           we set out to do, how it works, what we measured on the real arm, and what we learned.
         </p>
       </Stagger>
@@ -216,7 +216,7 @@ export function TheProject() {
         ))}
       </Stagger>
       <Effect {...rise} className="mt-10 flex flex-col items-center gap-8">
-        <nav aria-label="Demonstration chapters" className="flex flex-wrap justify-center gap-1">
+        <nav aria-label="Presentation chapters" className="flex flex-wrap justify-center gap-1">
           <Highlight hover className="inset-0 rounded-full bg-accent">
             {CHAPTERS.map((chapter, i) => (
               <Link
@@ -233,7 +233,7 @@ export function TheProject() {
         <Magnetic strength={0.3} range={160}>
           <Shine loop loopDelay={1800} opacity={0.25} className="overflow-hidden rounded-lg">
             <Button asChild className={cn(primaryButton, 'h-12 px-8 text-base')}>
-              <Link href="/demonstration">Open the demonstration</Link>
+              <Link href="/demonstration">Open the presentation</Link>
             </Button>
           </Shine>
         </Magnetic>

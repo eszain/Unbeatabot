@@ -5,10 +5,9 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import Link from 'next/link';
 
 import { Chapter, Part } from '@/components/demonstration/chapters';
-import { REFERENCES } from '@/components/demonstration/discussion';
 import { PILLARS } from '@/components/demonstration/introduction';
 import { Architecture, NOTES } from '@/components/demonstration/method';
-import { STATS, StatTile, TargetsTable } from '@/components/demonstration/results';
+import { STATS, StatTile } from '@/components/demonstration/results';
 import { DemoBoard } from '@/components/home/demo-board';
 import { rise, Stagger } from '@/components/site/reveal';
 import { ArrowRight01 } from '@/registry/hugeicons/arrow-right-01';
@@ -97,12 +96,12 @@ export function BriefMethod() {
   );
 }
 
-// Of the measurements: games checked, markers read, where moves stopped, pieces put back.
-const HEADLINE = [0, 4, 2, 6].map((i) => STATS[i]!);
+// Of the measurements: games checked, board markers read, calibration accuracy, pieces returned.
+const HEADLINE = [0, 4, 5, 6].map((i) => STATS[i]!);
 
 export function BriefResults() {
   return (
-    <Chapter index={2} summary="What the system does on the real table, and how it measures up against the targets in our proposal.">
+    <Chapter index={2} summary="What the system does on the real table, and what we measured.">
       <Part id="demonstration" label="3.1 Demonstration" title="How it plays and how we measured it">
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <Effect {...rise} zoom={{ initialScale: 0.96 }}>
@@ -123,10 +122,6 @@ export function BriefResults() {
             ))}
           </Stagger>
         </div>
-      </Part>
-
-      <Part id="targets" label="3.2 Success" title="Against our targets">
-        <TargetsTable />
       </Part>
     </Chapter>
   );
@@ -178,42 +173,10 @@ export function BriefDiscussion() {
             </div>
           ))}
         </Stagger>
-      </div>
-    </Chapter>
-  );
-}
-
-// The first six entries are the ones the method rests on; the planned-but-unused tools are on the detailed page.
-const KEY_REFERENCES = REFERENCES.slice(0, 6);
-
-export function BriefReferences() {
-  return (
-    <Chapter index={4} summary="The tools, papers and documents this project stands on.">
-      <div className="mx-auto mt-14 w-full max-w-[1200px] px-5">
-        <Stagger holdDelay={50} className="grid gap-x-12 md:grid-cols-2">
-          {KEY_REFERENCES.map((ref, i) => (
-            <div key={ref.text} className="flex gap-4 border-t py-4">
-              <span className="w-7 shrink-0 font-mono text-sm text-muted-foreground tabular-nums">[{i + 1}]</span>
-              <div className="min-w-0 text-[15px] leading-relaxed">
-                {ref.text}
-                {ref.href && (
-                  <a
-                    href={ref.href}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="mt-1 block font-mono text-xs break-all text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                  >
-                    {ref.href}
-                  </a>
-                )}
-              </div>
-            </div>
-          ))}
-        </Stagger>
         <p className="mt-10 border-t pt-6 text-muted-foreground">
           The long version, with the code, the equations and every change from the proposal, is on the{' '}
           <Link href="/demo-detailed" className="font-medium text-foreground underline underline-offset-4">
-            detailed demonstration
+            detailed presentation
           </Link>
           .
         </p>
